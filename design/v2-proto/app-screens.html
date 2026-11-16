@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Solace app screens</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --blue: #2E7BF6; --blue-d: #1C5FCF; --blue-l: #EAF2FF; --blue-ink: #163C7E;
+    --orange: #FF9536; --orange-d: #E2741A; --orange-l: #FFF1E3;
+    --green: #2DB86A; --green-d: #1F9654; --green-l: #E6F8EE;
+    --ink: #1D2433; --muted: #6A7385; --line: #E6E9EF; --bg: #FFFFFF; --soft: #F5F7FA;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #C9CED8; font-family: 'Nunito', system-ui, sans-serif; color: var(--ink); }
+  .row { display: flex; gap: 40px; padding: 40px; width: max-content; }
+  .phone { width: 390px; height: 844px; background: var(--bg); position: relative; overflow: hidden; border-radius: 0; }
+  .top { position: absolute; left: 0; right: 0; top: 0; height: 104px; padding: 52px 18px 0; display: flex; align-items: center; justify-content: space-between; }
+  .chips { display: flex; gap: 8px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 12px; border: 2px solid var(--line); font-weight: 900; font-size: 16px; }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--blue-l); color: var(--blue); display: grid; place-items: center; font-weight: 900; font-size: 17px; border: 2px solid #CFE0FF; }
+  .bubble { position: relative; background: #fff; border: 2px solid var(--line); border-radius: 20px; padding: 14px 16px; font-weight: 800; font-size: 17px; line-height: 1.32; }
+  .bubble::before { content: ""; position: absolute; left: -10px; top: 26px; width: 16px; height: 16px; background: #fff; border-left: 2px solid var(--line); border-bottom: 2px solid var(--line); transform: rotate(45deg); }
+  .card { border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 22px; background: #fff; }
+  .btn { display: flex; align-items: center; justify-content: center; height: 54px; border-radius: 16px; border: 0; font-family: inherit; font-weight: 900; font-size: 16px; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; background: var(--blue); box-shadow: 0 5px 0 var(--blue-d); }
+  .btn.green { background: var(--green); box-shadow: 0 5px 0 var(--green-d); }
+  .link { font-weight: 900; font-size: 15px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--blue); text-align: center; }
+  .h1 { margin: 0; font-weight: 900; font-size: 26px; letter-spacing: -0.01em; }
+  .tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: 84px; border-top: 2px solid var(--line); background: #fff; display: grid; grid-template-columns: repeat(4, 1fr); padding: 8px 6px 22px; }
+  .tab { display: flex; flex-direction: column; align-items: center; gap: 3px; font-weight: 800; font-size: 12px; color: #9AA3B2; }
+  .tab.on { color: var(--blue); }
+  .tab .ic { width: 46px; height: 32px; border-radius: 12px; display: grid; place-items: center; }
+  .tab.on .ic { background: var(--blue-l); box-shadow: inset 0 0 0 2px #CFE0FF; }
+  .mood { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; border: 2px solid rgba(0,0,0,0.06); box-shadow: 0 4px 0 rgba(0,0,0,0.10); }
+  .day { display: flex; flex-direction: column; align-items: center; gap: 6px; font-weight: 900; font-size: 13px; color: #9AA3B2; }
+  .dot { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); border: 2px solid var(--line); }
+  .dot.done { background: var(--orange); border-color: var(--orange-d); }
+  .dot.today { background: #fff; border: 3px solid var(--orange); }
+  .tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 92px; font-weight: 900; font-size: 15px; }
+  .tile .ti { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; }
+  .progress { flex: 1; height: 18px; border-radius: 9px; background: #E9EDF3; overflow: hidden; position: relative; }
+  .progress i { position: absolute; left: 0; top: 0; bottom: 0; width: 66%; background: var(--blue); border-radius: 9px; }
+  .progress i::after { content: ""; position: absolute; left: 10px; right: 10px; top: 4px; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.35); }
+  .stat { flex: 1; border-radius: 18px; border: 2px solid; padding: 0 0 10px; text-align: center; overflow: hidden; }
+  .stat b { display: block; font-size: 13px; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; padding: 6px 0; }
+  .stat span { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 10px; font-size: 22px; font-weight: 900; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="jhead" x1="0.2" y1="0.1" x2="0.8" y2="0.95"><stop offset="0" stop-color="#FFC06A"/><stop offset="1" stop-color="#FF8A28"/></linearGradient>
+    <radialGradient id="jtail" cx="0.45" cy="0.4" r="0.7"><stop offset="0" stop-color="#FFFBD0"/><stop offset="0.55" stop-color="#FFE36B"/><stop offset="1" stop-color="#FFC93A"/></radialGradient>
+    <radialGradient id="jhalo" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#FFE36B" stop-opacity="0.55"/><stop offset="1" stop-color="#FFE36B" stop-opacity="0"/></radialGradient>
+    <g id="j-wings">
+      <path d="M44 74 C26 60 14 66 16 78 C18 90 34 90 48 82 Z" fill="#CFE6FF"/>
+      <path d="M76 74 C94 60 106 66 104 78 C102 90 86 90 72 82 Z" fill="#CFE6FF"/>
+    </g>
+    <g id="j-body">
+      <circle cx="60" cy="98" r="24" fill="url(#jhalo)"/>
+      <ellipse cx="60" cy="98" rx="15" ry="13" fill="url(#jtail)"/>
+      <ellipse cx="60" cy="80" rx="13" ry="8" fill="#4B3E72"/>
+    </g>
+    <g id="j-antennae">
+      <path d="M51 26 C48 16 44 11 38 9" stroke="#4B3E72" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+      <path d="M69 26 C72 16 76 11 82 9" stroke="#4B3E72" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+      <circle cx="37" cy="9" r="5" fill="#FFE36B"/><circle cx="83" cy="9" r="5" fill="#FFE36B"/>
+    </g>
+    <g id="j-head">
+      <circle cx="60" cy="50" r="28" fill="url(#jhead)"/>
+      <ellipse cx="49" cy="34" rx="10" ry="5" fill="#FFFFFF" opacity="0.35" transform="rotate(-25 49 34)"/>
+      <ellipse cx="42" cy="60" rx="6" ry="3.6" fill="#FF5E73" opacity="0.45"/>
+      <ellipse cx="78" cy="60" rx="6" ry="3.6" fill="#FF5E73" opacity="0.45"/>
+    </g>
+    <g id="j-eyes">
+      <ellipse cx="50" cy="49" rx="6.6" ry="7.6" fill="#fff"/><ellipse cx="70" cy="49" rx="6.6" ry="7.6" fill="#fff"/>
+      <circle cx="51" cy="51" r="4.3" fill="#1E2235"/><circle cx="71" cy="51" r="4.3" fill="#1E2235"/>
+      <circle cx="52.6" cy="49" r="1.5" fill="#fff"/><circle cx="72.6" cy="49" r="1.5" fill="#fff"/>
+    </g>
+    <symbol id="jugnu-happy" viewBox="0 0 120 124">
+      <use href="#j-wings"/><use href="#j-body"/>
+      <path d="M48 84 C42 88 40 94 42 99" stroke="#4B3E72" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+      <path d="M72 84 C80 82 86 76 88 68" stroke="#4B3E72" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+      <use href="#j-antennae"/><use href="#j-head"/><use href="#j-eyes"/>
+      <path d="M54 61 Q60 67 66 61" stroke="#7A3210" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="jugnu-listen" viewBox="0 0 120 124">
+      <use href="#j-wings"/><use href="#j-body"/>
+      <path d="M48 84 C52 92 56 94 60 92" stroke="#4B3E72" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+      <path d="M72 84 C68 92 64 94 60 92" stroke="#4B3E72" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+      <g transform="rotate(-9 60 50)"><use href="#j-antennae"/><use href="#j-head"/>
+        <ellipse cx="50" cy="49" rx="6.6" ry="7.6" fill="#fff"/><ellipse cx="70" cy="49" rx="6.6" ry="7.6" fill="#fff"/>
+        <circle cx="49" cy="51" r="4.3" fill="#1E2235"/><circle cx="68.5" cy="51" r="4.3" fill="#1E2235"/>
+        <circle cx="50.6" cy="49" r="1.5" fill="#fff"/><circle cx="70" cy="49" r="1.5" fill="#fff"/>
+        <ellipse cx="60" cy="63" rx="3.6" ry="2.6" fill="#7A3210"/>
+      </g>
+    </symbol>
+    <symbol id="jugnu-cheer" viewBox="0 0 120 124">
+      <circle cx="60" cy="96" r="40" fill="url(#jhalo)"/>
+      <use href="#j-wings"/><use href="#j-body"/>
+      <path d="M48 82 C38 76 34 66 36 56" stroke="#4B3E72" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+      <path d="M72 82 C82 76 86 66 84 56" stroke="#4B3E72" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+      <use href="#j-antennae"/><use href="#j-head"/>
+      <path d="M43 50 C46 43 54 43 57 50" stroke="#1E2235" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+      <path d="M63 50 C66 43 74 43 77 50" stroke="#1E2235" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+      <path d="M52 59 C54 68 66 68 68 59 Z" fill="#7A3210"/>
+      <path d="M56 63 C58 66 62 66 64 63" fill="#FF7A6B"/>
+      <path d="M16 30 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3 l7 -3 Z" fill="#FFC93A"/>
+      <path d="M104 26 l2.4 5.6 l5.6 2.4 l-5.6 2.4 l-2.4 5.6 l-2.4 -5.6 l-5.6 -2.4 l5.6 -2.4 Z" fill="#FFC93A"/>
+    </symbol>
+    <symbol id="boat" viewBox="0 0 200 120"><g stroke="#AFC3E6" stroke-width="2" stroke-linejoin="round">
+      <path d="M100 8 L72 74 L100 74 Z" fill="#FFFFFF"/>
+      <path d="M100 8 L100 74 L128 74 Z" fill="#E3EBF7"/>
+      <path d="M8 62 L72 74 L100 74 L100 106 L40 104 Z" fill="#FFFFFF"/>
+      <path d="M100 74 L128 74 L192 62 L160 104 L100 106 Z" fill="#DCE6F5"/>
+      <g stroke="#A9C3EE" stroke-width="1.6" opacity="0.9">
+        <path d="M24 78 L100 84"/><path d="M34 90 L100 95"/><path d="M100 84 L176 76"/><path d="M100 95 L166 88"/>
+        <path d="M86 40 L100 40"/><path d="M80 56 L100 56"/>
+      </g>
+      <path d="M48 66 L46 104" stroke="#F28B82" stroke-width="2"/></g>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="row">
+
+  <!-- ===== 1. Home ===== -->
+  <div class="phone" role="img" aria-label="Home screen">
+    <div class="top">
+      <div class="chips">
+        <span class="chip" style="color:var(--orange-d)"><svg width="18" height="20" viewBox="0 0 18 20"><path d="M9 1 C10 6 15 7 15 13 A6 6 0 0 1 3 13 C3 10 5 9 6 7 C7 9 8 9 8 8 C8 6 8 3 9 1 Z" fill="#FF9536"/><path d="M9 11 C10 13 12 13 12 15 A3 3 0 0 1 6 15 C6 13 8 13 9 11 Z" fill="#FFD25C"/></svg>4</span>
+        <span class="chip" style="color:var(--blue)"><svg width="16" height="20" viewBox="0 0 16 20"><path d="M10 1 L2 11 H8 L6 19 L14 8 H8 Z" fill="#2E7BF6"/></svg>140</span>
+        <span class="chip" style="color:#7A5AF8">Lv 2</span>
+      </div>
+      <span class="avatar">M</span>
+    </div>
+
+    <div style="position:absolute; left:16px; right:16px; top:112px; display:flex; align-items:flex-start; gap:12px;">
+      <svg width="84" height="88" style="flex:0 0 auto"><use href="#jugnu-happy"/></svg>
+      <div class="bubble" style="margin-top:8px">Evening, Meera! Let's fold Thursday's worry and float it away.</div>
+    </div>
+
+    <div class="card" style="position:absolute; left:16px; right:16px; top:222px; padding:14px 16px 16px;">
+      <p style="margin:0 0 10px; font-weight:900; font-size:18px;">How are you feeling?</p>
+      <div style="display:flex; justify-content:space-between;">
+        <span class="mood" style="background:#FF7B7B"><svg width="28" height="28" viewBox="0 0 28 28"><circle cx="10" cy="11" r="2.2" fill="#3B1A1A"/><circle cx="18" cy="11" r="2.2" fill="#3B1A1A"/><path d="M8 20 C11 16 17 16 20 20" stroke="#3B1A1A" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></span>
+        <span class="mood" style="background:#FFAA5B"><svg width="28" height="28" viewBox="0 0 28 28"><circle cx="10" cy="11" r="2.2" fill="#3B220E"/><circle cx="18" cy="11" r="2.2" fill="#3B220E"/><path d="M9 19 C12 17 16 17 19 19" stroke="#3B220E" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></span>
+        <span class="mood" style="background:#FFD54A"><svg width="28" height="28" viewBox="0 0 28 28"><circle cx="10" cy="11" r="2.2" fill="#3B300E"/><circle cx="18" cy="11" r="2.2" fill="#3B300E"/><path d="M9 18 H19" stroke="#3B300E" stroke-width="2.4" stroke-linecap="round"/></svg></span>
+        <span class="mood" style="background:#7ED98F"><svg width="28" height="28" viewBox="0 0 28 28"><circle cx="10" cy="11" r="2.2" fill="#123B1C"/><circle cx="18" cy="11" r="2.2" fill="#123B1C"/><path d="M9 17 C12 20 16 20 19 17" stroke="#123B1C" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></span>
+        <span class="mood" style="background:#62B6FF"><svg width="28" height="28" viewBox="0 0 28 28"><path d="M7 12 C8 9 12 9 13 12" stroke="#0E2A44" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M15 12 C16 9 20 9 21 12" stroke="#0E2A44" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M8 16 C10 22 18 22 20 16 Z" fill="#0E2A44"/></svg></span>
+      </div>
+    </div>
+
+    <div class="card" style="position:absolute; left:16px; right:16px; top:360px; height:174px; background:var(--blue-l); border-color:#CFE0FF; overflow:hidden;">
+      <div style="position:absolute; left:18px; top:16px; width:180px;">
+        <p style="margin:0; font-weight:900; font-size:21px; line-height:1.15; color:var(--blue-ink);">Fold tonight's worry</p>
+        <p style="margin:6px 0 0; font-weight:800; font-size:15px; color:#4F6FA8;">3 questions · about 2 min</p>
+      </div>
+      <svg width="138" height="83" style="position:absolute; right:10px; top:6px"><use href="#boat"/></svg>
+      <svg width="170" height="24" viewBox="0 0 190 30" style="position:absolute; right:-4px; top:80px"><path d="M0 14 C20 6 40 22 60 14 S100 6 120 14 S160 22 190 12" stroke="#9CC3FF" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+      <div class="btn" style="position:absolute; left:16px; right:16px; bottom:20px;">Start</div>
+    </div>
+
+    <div style="position:absolute; left:16px; right:16px; top:552px;">
+      <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px;">
+        <p style="margin:0; font-weight:900; font-size:17px;">4 nights in a row</p>
+        <p style="margin:0; font-weight:800; font-size:14px; color:var(--muted);">This week</p>
+      </div>
+      <div style="display:flex; justify-content:space-between;">
+        <div class="day">M<span class="dot done"><svg width="14" height="12" viewBox="0 0 14 12"><path d="M2 6 L5.5 9.5 L12 2" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+        <div class="day">T<span class="dot done"><svg width="14" height="12" viewBox="0 0 14 12"><path d="M2 6 L5.5 9.5 L12 2" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+        <div class="day">W<span class="dot done"><svg width="14" height="12" viewBox="0 0 14 12"><path d="M2 6 L5.5 9.5 L12 2" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+        <div class="day" style="color:var(--orange-d)">T<span class="dot today"></span></div>
+        <div class="day">F<span class="dot"></span></div>
+        <div class="day">S<span class="dot"></span></div>
+        <div class="day">S<span class="dot"></span></div>
+      </div>
+    </div>
+
+    <div style="position:absolute; left:16px; right:16px; top:666px; display:grid; grid-template-columns:repeat(3,1fr); gap:10px;">
+      <div class="card tile" style="height:66px; flex-direction:row; gap:8px;"><span class="ti" style="background:#EAF2FF; width:34px; height:34px; border-radius:11px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2E7BF6" stroke-width="2.4" stroke-linecap="round"><path d="M3 9h11a3 3 0 1 0-3-3M3 14h15a3 3 0 1 1-3 3"/></svg></span>Breathe</div>
+      <div class="card tile" style="height:66px; flex-direction:row; gap:8px;"><span class="ti" style="background:#F1ECFF; width:34px; height:34px; border-radius:11px"><svg width="20" height="20" viewBox="0 0 24 24" fill="#7A5AF8"><path d="M12 2l2.2 6.3L20 10l-5.8 1.9L12 18l-2.2-6.1L4 10l5.8-1.7z"/></svg></span>Reflect</div>
+      <div class="card tile" style="height:66px; flex-direction:row; gap:8px;"><span class="ti" style="background:#E6F8EE; width:34px; height:34px; border-radius:11px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2DB86A" stroke-width="2.4"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></span>Help</div>
+    </div>
+
+    <nav class="tabbar">
+      <div class="tab on"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="#2E7BF6"><path d="M3 11L12 3l9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>Home</div>
+      <div class="tab"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9AA3B2" stroke-width="2.2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg></span>Jugnu</div>
+      <div class="tab"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9AA3B2" stroke-width="2.2" stroke-linejoin="round"><path d="M3 17c3-1 6-1 9 0s6 1 9 0M6 13l6-9 6 9z"/></svg></span>Boats</div>
+      <div class="tab"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9AA3B2" stroke-width="2.2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></span>You</div>
+    </nav>
+  </div>
+
+  <!-- ===== 2. Fold ===== -->
+  <div class="phone" role="img" aria-label="Fold screen, question 2 of 3">
+    <div style="position:absolute; left:16px; right:16px; top:56px; display:flex; align-items:center; gap:14px;">
+      <svg width="22" height="22" viewBox="0 0 22 22"><path d="M5 5l12 12M17 5L5 17" stroke="#A3ACBA" stroke-width="3" stroke-linecap="round"/></svg>
+      <div class="progress"><i></i></div>
+      <span style="font-weight:900; font-size:16px; color:var(--muted)">2/3</span>
+    </div>
+    <p class="h1" style="position:absolute; left:20px; top:104px;">Fold it smaller</p>
+
+    <div style="position:absolute; left:14px; right:16px; top:156px; display:flex; align-items:flex-end; gap:10px;">
+      <svg width="108" height="112" style="flex:0 0 auto"><use href="#jugnu-listen"/></svg>
+      <div class="bubble" style="margin-bottom:34px; font-size:18px;">When your mind went blank before, what got you back?</div>
+    </div>
+
+    <div class="card" style="position:absolute; left:16px; right:16px; top:296px; height:220px; padding:16px 18px; background-color:#fff; background-image:repeating-linear-gradient(to bottom, transparent 0, transparent 33px, #E3ECFA 33px, #E3ECFA 35px); background-position:0 22px;">
+      <p style="margin:0; font-weight:800; font-size:19px; line-height:35px;">Last semester I asked them to repeat the question, and the answer came back.<span style="display:inline-block; width:2px; height:22px; background:var(--blue); vertical-align:-4px; margin-left:2px"></span></p>
+    </div>
+    <p style="position:absolute; left:20px; right:20px; top:532px; margin:0; font-weight:800; font-size:14px; color:var(--muted);">Write it rough. Nobody marks this.</p>
+
+    <div style="position:absolute; left:16px; right:16px; top:580px; display:flex; align-items:center; gap:12px; padding:12px 14px; border-radius:16px; background:var(--orange-l);">
+      <svg width="54" height="34" viewBox="0 0 200 120"><use href="#boat"/></svg>
+      <p style="margin:0; font-weight:800; font-size:15px; line-height:1.35; color:#8A4A10;">One more fold and your worry becomes a boat.</p>
+    </div>
+
+    <div style="position:absolute; left:0; right:0; bottom:0; padding:16px 16px 34px; border-top:2px solid var(--line); display:flex; flex-direction:column; gap:16px; background:#fff;">
+      <div class="btn">Fold</div>
+      <div class="link">Float it now</div>
+    </div>
+  </div>
+
+  <!-- ===== 3. Float ===== -->
+  <div class="phone" role="img" aria-label="Boat floated celebration">
+    <div style="position:absolute; left:0; right:0; top:0; height:480px; background:linear-gradient(#FFFFFF, #F3F8FF);"></div>
+    <svg width="150" height="156" style="position:absolute; left:120px; top:70px"><use href="#jugnu-cheer"/></svg>
+    <p class="h1" style="position:absolute; left:0; right:0; top:236px; text-align:center; font-size:32px; color:var(--orange-d);">Boat floated!</p>
+    <p style="position:absolute; left:40px; right:40px; top:282px; margin:0; text-align:center; font-weight:800; font-size:17px; line-height:1.4; color:var(--muted);">"Afraid I'll blank on Thursday" is drifting away.</p>
+
+    <div style="position:absolute; left:0; right:0; top:340px; height:150px; overflow:hidden;">
+      <svg width="390" height="150" viewBox="0 0 390 150">
+        <path d="M0 78 C40 70 80 86 120 78 S200 70 240 78 S320 86 390 76 L390 150 L0 150 Z" fill="#D9EAFF"/>
+        <path d="M0 98 C50 90 90 106 140 98 S230 90 280 98 S350 104 390 96" stroke="#B9D6FF" stroke-width="3" fill="none"/>
+        <path d="M0 122 C60 114 110 130 170 122 S270 114 330 122 S370 126 390 120" stroke="#B9D6FF" stroke-width="3" fill="none"/>
+      </svg>
+      <svg width="176" height="106" viewBox="0 0 200 120" style="position:absolute; left:188px; top:-18px; transform:rotate(-4deg); filter:drop-shadow(0 6px 6px rgba(46,123,246,0.18))"><use href="#boat"/></svg>
+      <svg width="60" height="20" viewBox="0 0 60 20" style="position:absolute; left:128px; top:40px"><path d="M2 6 H40 M12 14 H52" stroke="#B9D6FF" stroke-width="3" stroke-linecap="round"/></svg>
+    </div>
+
+    <div style="position:absolute; left:16px; right:16px; top:520px; display:flex; gap:10px;">
+      <div class="stat" style="border-color:var(--blue)"><b style="background:var(--blue)">XP</b><span style="color:var(--blue)">+15</span></div>
+      <div class="stat" style="border-color:var(--orange)"><b style="background:var(--orange)">Streak</b><span style="color:var(--orange-d)"><svg width="16" height="18" viewBox="0 0 18 20"><path d="M9 1 C10 6 15 7 15 13 A6 6 0 0 1 3 13 C3 10 5 9 6 7 C7 9 8 9 8 8 C8 6 8 3 9 1 Z" fill="#FF9536"/></svg>4</span></div>
+      <div class="stat" style="border-color:var(--green)"><b style="background:var(--green)">Lighter</b><span style="color:var(--green-d)">7 → 4</span></div>
+    </div>
+    <p style="position:absolute; left:20px; right:20px; top:640px; margin:0; text-align:center; font-weight:800; font-size:15px; color:var(--muted);">Jugnu's idea for tomorrow: say your method out loud once over breakfast.</p>
+
+    <div style="position:absolute; left:16px; right:16px; bottom:40px;">
+      <div class="btn green">Continue</div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>
+

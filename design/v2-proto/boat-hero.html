@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Paper boat hero render</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>html,body{margin:0;background:#1d2340}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const params = new URLSearchParams(location.search);
+const W = Number(params.get('w') || 1000), H = Number(params.get('h') || 1250);
+await document.fonts.load('80px "Patrick Hand"');
+
+// Seeded noise, so every render is the same boat.
+let seed = 41;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const hash = (x, y, z) => { const s = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453; return s - Math.floor(s); };
+const smooth = (x, y, z) => {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), xf = x - xi, yf = y - yi, zf = z - zi;
+  const f = (t) => t * t * (3 - 2 * t), u = f(xf), v = f(yf), w = f(zf);
+  const L = (a, b, t) => a + (b - a) * t; const h = (dx, dy, dz) => hash(xi + dx, yi + dy, zi + dz);
+  return L(L(L(h(0,0,0), h(1,0,0), u), L(h(0,1,0), h(1,1,0), u), v), L(L(h(0,0,1), h(1,0,1), u), L(h(0,1,1), h(1,1,1), u), v), w);
+};
+
+// Paper: warm white, fibres, ruled lines that wobble a little, a red margin, the user's own line in ballpoint.
+const S = 2048;
+const paperCanvas = document.createElement('canvas'); paperCanvas.width = paperCanvas.height = S;
+const g = paperCanvas.getContext('2d');
+g.fillStyle = '#F6F2E8'; g.fillRect(0, 0, S, S);
+for (let i = 0; i < 9000; i++) { const x = rnd() * S, y = rnd() * S, l = 4 + rnd() * 18, a = rnd() * Math.PI; g.strokeStyle = `rgba(120,105,80,${0.025 + rnd() * 0.04})`; g.lineWidth = 0.8; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+for (let y = 60; y < S; y += 74) { g.strokeStyle = `rgba(96,132,205,${0.26 + rnd() * 0.08})`; g.lineWidth = 3; g.beginPath(); g.moveTo(0, y); for (let x = 0; x <= S; x += 64) g.lineTo(x, y + (rnd() - 0.5) * 1.2); g.stroke(); }
+g.strokeStyle = 'rgba(214,96,92,0.78)'; g.lineWidth = 4; g.beginPath(); g.moveTo(560, 0); g.lineTo(562, S); g.stroke();
+g.save(); g.translate(1090, 1660); g.rotate(-0.025); g.fillStyle = 'rgba(31,58,160,0.78)'; g.font = '78px "Patrick Hand"'; g.textAlign = 'center'; g.fillText("afraid I'll blank on Thursday", 0, 0); g.restore();
+const paper = new THREE.CanvasTexture(paperCanvas); paper.colorSpace = THREE.SRGBColorSpace; paper.anisotropy = 8;
+
+const bumpCanvas = document.createElement('canvas'); bumpCanvas.width = bumpCanvas.height = 512;
+const bg = bumpCanvas.getContext('2d'); const bi = bg.createImageData(512, 512);
+for (let i = 0; i < bi.data.length; i += 4) { const v = 118 + rnd() * 20; bi.data[i] = bi.data[i + 1] = bi.data[i + 2] = v; bi.data[i + 3] = 255; }
+bg.putImageData(bi, 0, 0);
+const bump = new THREE.CanvasTexture(bumpCanvas); bump.wrapS = bump.wrapT = THREE.RepeatWrapping; bump.repeat.set(4, 4);
+
+// The classic boat: hull walls, flat keel, rising tips, the hat-shaped sail, inner pockets.
+const P = {
+  L: [-2.1, 1.02, 0], R: [2.1, 1.02, 0], Fm: [0, 0.8, 0.6], Bm: [0, 0.8, -0.6],
+  Bf1: [-1.0, 0.02, 0.24], Bf2: [1.0, 0.02, 0.24], Bb1: [-1.0, 0.02, -0.24], Bb2: [1.0, 0.02, -0.24],
+  S: [0.04, 2.42, 0], SL: [-0.9, 0.82, 0.07], SR: [0.9, 0.82, 0.07], SLb: [-0.9, 0.82, -0.07], SRb: [0.9, 0.82, -0.07],
+};
+const faces = [
+  ['L', 'Fm', 'Bf1'], ['Fm', 'Bf2', 'Bf1'], ['Fm', 'R', 'Bf2'],
+  ['Bm', 'L', 'Bb1'], ['Bb2', 'Bm', 'Bb1'], ['R', 'Bm', 'Bb2'],
+  ['Bf1', 'Bf2', 'Bb2'], ['Bf1', 'Bb2', 'Bb1'], ['L', 'Bf1', 'Bb1'], ['R', 'Bb2', 'Bf2'],
+  ['S', 'SL', 'SR'], ['S', 'SRb', 'SLb'],
+  ['L', 'SL', 'Fm'], ['SL', 'SR', 'Fm'], ['SR', 'R', 'Fm'],
+  ['SLb', 'L', 'Bm'], ['SRb', 'SLb', 'Bm'], ['R', 'SRb', 'Bm'],
+];
+const V = (k) => new THREE.Vector3(...P[k]);
+const center = new THREE.Vector3(0, 0.9, 0);
+const mat = new THREE.MeshStandardMaterial({ map: paper, bumpMap: bump, bumpScale: 0.6, roughness: 0.88, metalness: 0, side: THREE.DoubleSide });
+const boat = new THREE.Group();
+for (const [ka, kb, kc] of faces) {
+  const a = V(ka), b = V(kb), c = V(kc), N = 26;
+  const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).normalize();
+  const cen = a.clone().add(b).add(c).multiplyScalar(1 / 3);
+  if (n.dot(cen.clone().sub(center)) < 0) n.negate();
+  const pos = [], uv = [], idx = [], id = (i, j) => i * (N + 1) - (i * (i - 1)) / 2 + j;
+  for (let i = 0; i <= N; i++) for (let j = 0; j <= N - i; j++) {
+    const u = i / N, v = j / N, w = 1 - u - v;
+    const p = a.clone().multiplyScalar(w).add(b.clone().multiplyScalar(u)).add(c.clone().multiplyScalar(v));
+    const edge = Math.min(u, v, w), bulge = 0.025 * Math.min(1, edge / 0.3) * (0.55 + smooth(p.x * 2.1, p.y * 2.1, p.z * 2.1));
+    p.add(n.clone().multiplyScalar(bulge));
+    pos.push(p.x, p.y, p.z); uv.push(p.x * 0.21 + 0.5, p.y * 0.36 + 0.05);
+  }
+  for (let i = 0; i < N; i++) for (let j = 0; j < N - i; j++) { idx.push(id(i, j), id(i + 1, j), id(i, j + 1)); if (j < N - i - 1) idx.push(id(i + 1, j), id(i + 1, j + 1), id(i, j + 1)); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; boat.add(m);
+}
+// Fold edges catch light.
+const edgePts = [['L','Fm'],['Fm','R'],['L','Bm'],['Bm','R'],['S','SL'],['S','SR'],['SL','SR'],['L','Bf1'],['R','Bf2'],['Fm','Bf1'],['Fm','Bf2']].flatMap(([p, q]) => [...P[p], ...P[q]]);
+const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.Float32BufferAttribute(edgePts, 3));
+boat.add(new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0xFFF6DF, transparent: true, opacity: 0.55 })));
+boat.position.set(0.15, -0.16, 0); boat.rotation.set(0, -0.32, 0.025);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(2); renderer.setSize(W, H);
+renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+// Monsoon dusk: deep indigo above, a warm band at the horizon.
+const skyC = document.createElement('canvas'); skyC.width = 4; skyC.height = 512; const sg = skyC.getContext('2d');
+const gr = sg.createLinearGradient(0, 0, 0, 512);
+gr.addColorStop(0, '#0C2A33'); gr.addColorStop(0.5, '#1E4A50'); gr.addColorStop(0.82, '#2F5A5C'); gr.addColorStop(1, '#2F5A5C');
+sg.fillStyle = gr; sg.fillRect(0, 0, 4, 512);
+const sky = new THREE.CanvasTexture(skyC); sky.colorSpace = THREE.SRGBColorSpace; scene.background = sky;
+scene.fog = new THREE.Fog(0x2F5A5C, 14, 60);
+
+const camera = new THREE.PerspectiveCamera(30, W / H, 0.1, 100);
+camera.position.set(-3.4, 1.9, 11.5); camera.lookAt(0.2, 2.1, 0);
+
+// Water: glossy evening teal; the lamp's light makes its own highlight. Soft rings where the hull sits.
+const water = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0x163E42, roughness: 0.62, metalness: 0.0 }));
+water.rotation.x = -Math.PI / 2; water.receiveShadow = true; scene.add(water);
+for (const [r, o] of [[2.6, 0.16], [3.3, 0.1], [4.2, 0.06]]) {
+  const ring = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.035, 128), new THREE.MeshBasicMaterial({ color: 0xCFE3D8, transparent: true, opacity: o, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.set(0.15, 0.006, 0); ring.scale.set(1, 0.42, 1); scene.add(ring);
+}
+const shade = document.createElement('canvas'); shade.width = shade.height = 256; const sh = shade.getContext('2d');
+const sgr = sh.createRadialGradient(128, 128, 0, 128, 128, 128); sgr.addColorStop(0, 'rgba(4,18,20,0.55)'); sgr.addColorStop(1, 'rgba(4,18,20,0)'); sh.fillStyle = sgr; sh.fillRect(0, 0, 256, 256);
+const contact = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 1.8), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shade), transparent: true, depthWrite: false }));
+contact.rotation.x = -Math.PI / 2; contact.position.set(0.15, 0.007, 0); scene.add(contact);
+scene.add(boat);
+
+// Light: soft dusk sky, a warm rim from the horizon, and Jugnu, the only lamp.
+scene.add(new THREE.HemisphereLight(0xB9C2EE, 0x3B3656, 1.1));
+const rim = new THREE.DirectionalLight(0xD8EEE4, 0.7); rim.position.set(3, 4, -6); scene.add(rim);
+const jx = -1.05, jy = 2.35, jz = 1.0;
+const jugnuLight = new THREE.PointLight(0xFFD36A, 9, 7, 1.6); jugnuLight.position.set(jx, jy, jz); jugnuLight.castShadow = true; jugnuLight.shadow.mapSize.set(1024, 1024); jugnuLight.shadow.radius = 8; scene.add(jugnuLight);
+const jugnu = new THREE.Mesh(new THREE.SphereGeometry(0.018, 16, 16), new THREE.MeshBasicMaterial({ color: 0xFFF6C8 })); jugnu.position.set(jx, jy, jz); scene.add(jugnu);
+const haloC = document.createElement('canvas'); haloC.width = haloC.height = 256; const hg = haloC.getContext('2d');
+const hgr = hg.createRadialGradient(128, 128, 0, 128, 128, 128); hgr.addColorStop(0, 'rgba(255,230,140,0.9)'); hgr.addColorStop(0.25, 'rgba(255,214,100,0.35)'); hgr.addColorStop(1, 'rgba(255,214,100,0)');
+hg.fillStyle = hgr; hg.fillRect(0, 0, 256, 256);
+const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(haloC), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+halo.scale.set(0.3, 0.3, 1); halo.position.copy(jugnu.position); scene.add(halo);
+const pool = new THREE.Mesh(new THREE.CircleGeometry(1.6, 64), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(haloC), transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }));
+pool.rotation.x = -Math.PI / 2; pool.position.set(jx + 0.3, 0.01, jz - 0.2); pool.scale.set(1.4, 0.8, 1); scene.add(pool);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(W, H), 0.35, 0.4, 0.97));
+composer.addPass(new OutputPass());
+composer.render();
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>
+
+
