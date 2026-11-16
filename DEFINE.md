@@ -1,6 +1,6 @@
 # Solace: DEFINE (a new product, from scratch)
 
-Status: **draft, waiting for Ddk's approval** (2026-11-16).
+Status: **approved by Ddk on 2026-11-16**, with the defaults listed under Unknowns.
 Replaces the v1-redesign DEFINE (archived in `docs/archive/`). Ddk asked for a new wellness app with its own idea, not a variation of v1. Kept from before: the hackathon brief, the market research (`RESEARCH.md`), and the tech stack.
 
 ## The idea in one line
