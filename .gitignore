@@ -47,3 +47,7 @@ Thumbs.db
 .idea/
 
 apps/mobile/.maestro/out/
+
+# Local design renders and generated textures (large binaries)
+design/v2-proto/renders/
+design/v2-proto/assets/

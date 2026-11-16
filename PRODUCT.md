@@ -2,7 +2,7 @@
 
 <!-- impeccable:product-schema 1 -->
 
-Source: `DEFINE.md`, approved by Ddk on 2026-11-16 (a new product from scratch); `RESEARCH.md`; the Solace hackathon brief. Open items are marked.
+Source: `DEFINE.md`, approved by Ddk on 2026-11-16; `SOLACE_BUILD_SPEC.md`; the Solace hackathon brief. No fact here is new; open items are marked.
 
 ## Platform
 
@@ -10,57 +10,58 @@ android
 
 ## Users
 
-A young adult in India (18 to 30), student or in a first job, on a mid-range Android phone. Often stressed or low; afraid of being seen asking for help. Typical scene: 11:40 pm, two days before an exam or after a hard day at work; the same worry loops; about to scroll for an hour instead of sleeping.
+A young adult in India (18 to 30), student or in a first job, on a mid-range Android phone. Often stressed or low; does not want to be seen asking for help. Typical scene: 11 pm, hostel room or home, cannot switch off, about to scroll; wants to feel a little lighter before sleep, not to start "therapy" or fill a form.
 
 Second audience: the hackathon judges, who decide from a 3 to 4 minute demo video and the APK.
 
 ## Product Purpose
 
-Solace helps the user let go of a looping worry at night. In about 2 minutes the worry is named, shrunk to one line, set down, and one small step for tomorrow is chosen. Success: the user rates the worry lighter afterwards (target: median drop of 2 points on a 0 to 10 scale; not yet measured), Sola's first question appears at most 1.0 s after the check-in tap, and a new user's first boat floats within 90 s of opening Today.
+Solace is an AI wellness companion. In under 2 minutes the user names how they feel, gets one small step that fits what they said, does it, and feels a little calmer. Success: the first check-in happens within 10 s of opening the app, and Sola's line answers the mood tap within 1.0 s (p95, warm API, mid-range Android release build).
 
 ## Positioning
 
-The only companion that helps you let go instead of keeping you talking: Sola asks up to three gentle questions about your own words, each answer folds the paper, and you float the worry away as a paper boat. Winners are built on caring for a pet (Finch), logging (How We Feel, Daylio), content (Calm, Headspace) or open chat (Wysa, Ash); none is built on letting go.
+The only free companion where a warm character (Sola) answers your own one-tap check-in with a grounded line about what you told it, inside a living scene of your real sky right now, with India's Tele-MANAS helpline (14416) one tap away. Tap-first; AI is optional depth, never a therapist.
 
 ## Operating Context
 
-- Mostly at night, one-handed, tired, often in a shared room.
-- The loop: check in ("How is the water tonight?") → fold (up to 3 questions) → float (drag the boat into the river) → one small step. Good moments are folded and kept in the harbour instead.
-- Home is the river: tonight's water, floated boats downstream, kept boats in the harbour, nights the user showed up.
+- Used at night more than by day; one hand; often tired.
+- Daily loop: mood tap on Today, Sola's line and suggestion, an activity (Breathe, Reflect, talk to Sola), an after-mood.
 - Reminders in Sola's voice bring the user back; notifications deep-link to the right screen.
-- The API runs on Render's free plan and sleeps after 15 minutes idle; the app wakes it on open and on resume.
+- The API sleeps on Render's free plan after 15 minutes idle; the first request can be slow.
 
 ## Capabilities and Constraints
 
-- Screens: splash; onboarding (3 questions: what keeps you up, when nights get heavy, what usually helps); sign up and log in (email and password, Google sign-in, 18+ confirmation, AI notice); Today (the river); Check in; Fold; Float; Keep; Breathe (with the swell, 4 rounds); Talk (open conversation with Sola) and the logbook (past talks and boats); Harbour (short guides, Get help now); Reminders; Privacy and data; Appearance.
-- Brief items that must stay visible: a self-love level ("lighter" level), XP, nights you showed up (no streak loss), "you showed up tonight", quick start (Fold, Check in, Breathe, Harbour).
-- Stack: Expo SDK 58 / React Native 0.88 / expo-router / Reanimated 4 / Skia; Fastify + Drizzle + Postgres; Gemini from the API only. Reused from v1: email auth, the crisis pre-check, the AI client and streaming.
-- Safety: every typed word passes the server-side crisis check; crisis language stops the fold (no boat, no "let it go") and shows Tele-MANAS 14416, 112 and "Keep talking with Sola"; never method details; "not a substitute for professional help" in the crisis flow, Harbour and settings.
-- What you float leaves your view; a private log keeps it until you delete it. Personal memory is used only with the user's consent.
-- Memory stays low (target under about 350 MB on a mid-range phone); lite mode below about 4 GB RAM; reduce-motion respected.
-- Open: the purpose and deadline of v2; "therapist near you" (no data source).
+- Screens: splash; onboarding (what Solace is, meet Sola, pick a goal, reminder times); sign up and log in (email and password, 18+ confirmation, Gemini notice); Today (locked as the main page); Sola (personal line, conversation history, conversation); You (progress, mood trend, streak, level, XP, settings); Breathe (Calm 4-4-6, Box 4-4-4-4, Sleep 4-7-8; 4 rounds; before and after mood); Reflect (Mood, Anxiety relief, Self-talk; 4 questions each; results with moves); Resources (5 guides, Get help now); Reminders; Privacy and data; Appearance (Sky, Follow system, Always light, Always dark).
+- Stack: Expo SDK 58 / React Native 0.88 / expo-router / Reanimated / Skia; Fastify + Drizzle + Postgres (Supabase); Gemini from the API only.
+- Terminology: "mood check-in" is the quick tap on Today; "Reflect" is the hub of three check-ins. They are "friendly check-ins, not diagnoses".
+- Today is locked as the main page: no new features or clutter on it.
+- Safety: server-side crisis pre-check on all typed text; Tele-MANAS 14416 card; never method details; "Not a substitute for professional help" in crisis flow, resources and settings.
+- Personal history is used only when the personalize toggle is on.
+- Memory stays low (target under about 350 MB); APK size may grow to about 120 MB for visible quality.
+- Open: the purpose and deadline of v2 (UNKNOWN); Google sign-in (UNKNOWN); languages beyond English (UNKNOWN).
 
 ## Brand Commitments
 
-- Name: Solace (the brief's name). Companion: Sola, the round orange character from v1 (orange body, leaf, blush, glow), with a face. Ddk chose Sola over a new firefly on 2026-11-16.
-- Core ritual words, used the same everywhere: Check in, Fold, Float, Keep, the river, the harbour, the logbook.
-- Voice: sentence case, plain verbs, warm but adult; Sola reflects the user's own words, never generic motivation, never invents details, never quotes scores.
+- Name: Solace. Companion: Sola, a round glowing orange character with blush; the signature element.
+- The painted Today scene (Mt Fuji, sakura branches, stream, sun and moon on the real clock) is the existing made asset and stays.
+- Voice: sentence case, plain verbs, warm but not syrupy; Sola reflects what the user said, never generic motivation, never preachy.
+- Owner-pinned in the project rules: the Apple HIG palette is locked; new colours need Ddk's approval first.
 
 ## Evidence on Hand
 
-- Lab evidence for the mechanism (cited in `DEFINE.md`): Ramirez and Beilock, Science 2011; Briñol et al., Psychological Science 2013; Kanaya and Kawai, Scientific Reports 2024. Limit: paper, not phones; a digital release is untested.
-- Market research with sources: `RESEARCH.md` and `docs/reports/`.
+- A working release APK (Nov 9) and a demo video (`C:\Users\dheek\Desktop\video\solace\`, local).
+- Two full phone runs on a release build (Nov 7) with screenshots in `apps/mobile/.maestro/out/` (local only).
+- Ddk's 30 screenshots of the latest build (`design/screens/v1-final-2026-11-15/`, local only).
 - No users, testimonials, ratings or retention data exist. Never fabricate any.
 
 ## Product Principles
 
-1. Help the user put the worry down; never keep them talking for its own sake.
-2. Every AI line is about what the user actually said; nothing invented.
-3. The release is a real physical gesture, and its effect is measured.
-4. Progress is a gift, never a debt: quiet water, not a broken streak.
+1. One tap first; depth is optional and can stop at any time.
+2. Sola answers what the user actually said; nothing invented, nothing generic.
+3. The calm place is the product: the sky and Sola reach every screen.
+4. Progress is a gift, never a debt: no streak guilt.
 5. Safety and honesty over engagement: free, disclosed AI, a human helpline one tap away.
 
 ## Accessibility & Inclusion
 
-WCAG AA contrast; every gesture (drag to float) has a button alternative; reduce-motion respected; text scaling to 1.3x; 48 dp touch targets; Hindi and Tamil are future languages (type must support Devanagari and Tamil scripts).
-
+WCAG AA contrast; reduce-motion respected; lite mode for phones under about 4 GB RAM; text scaling to 1.3x tested; 48 dp touch targets on Android.
