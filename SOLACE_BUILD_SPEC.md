@@ -293,16 +293,16 @@ Calm, soft, airy, a little playful because of Sola. Today sits in front of a liv
 
 ### 7.2 Tokens (match the approved web preview)
 
-Colors come from Apple's HIG Color page (values updated June 2025) and its iOS system grays. The HIG gives no numbers for label or background colors, so those map onto the gray ramp plus pure black and white. All text meets WCAG AA (4.5:1); key graphics meet 3:1.
+Colors come from Apple's HIG Color page (values updated June 2025) and its iOS system grays. Since Nov 16 the dark grounds are the night navy of Today's sky and the icon instead of black (Ddk chose it), so the calm of Today carries on to every screen. The HIG gives no numbers for label or background colors, so those map onto the gray ramp plus pure black and white. All text meets WCAG AA (4.5:1); key graphics meet 3:1.
 
 | Token | Light | Dark | HIG source |
 |---|---|---|---|
-| background | `#F2F2F7` | `#000000` | Gray 6 / black |
-| surface | `#FFFFFF` | `#1C1C1E` | White / Gray 6 |
-| tint | `#F2F2F7` | `#2C2C2E` | Gray 6 / Gray 5 |
+| background | `#F2F2F7` | `#0B1026` | Gray 6 / night navy (Ddk, Nov 16) |
+| surface | `#FFFFFF` | `#161C38` | White / navy surface (Ddk, Nov 16) |
+| tint | `#F2F2F7` | `#212844` | Gray 6 / navy tint (Ddk, Nov 16) |
 | ink | `#000000` | `#FFFFFF` | Black / white |
 | muted | `#6C6C70` | `#AEAEB2` | Gray, increased contrast |
-| separator | `#D1D1D6` | `#3A3A3C` | Gray 4 |
+| separator | `#D1D1D6` | `#2F3756` | Gray 4 / navy rule (Ddk, Nov 16) |
 | accent | `#1E6EF4` | `#5CB8FF` | Blue, increased contrast |
 | onAccent | `#FFFFFF` | `#000000` | White / black |
 | destructive | `#FF383C` | `#FF4245` | System red (2025). Destructive actions only (Ddk, Nov 6) |
@@ -471,3 +471,4 @@ Splash → onboarding → sign up → Today and a mood check-in (Sola's face cha
 | Supabase project paused for inactivity | Pinger also touches the DB (`/health` runs `select 1`) |
 | EAS build queue slow on the last day | Local Gradle release build tested by Saturday |
 | Notifications unreliable on aggressive battery savers (Xiaomi, Oppo, etc.) | Test on the demo phone; note battery-optimization exemption in settings help text |
+

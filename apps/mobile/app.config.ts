@@ -17,6 +17,9 @@ const config: ExpoConfig = {
   orientation: 'portrait',
   icon: './assets/icon.png',
   userInterfaceStyle: 'automatic',
+  // The window behind the splash and the first frame: night navy, not the system's black, so no hard
+  // circle shows around Sola at launch (Ddk, Nov 16). The app sets its own theme background once it runs.
+  backgroundColor: SPLASH_NIGHT,
   android: {
     package: 'com.ddk.solace',
     adaptiveIcon: {

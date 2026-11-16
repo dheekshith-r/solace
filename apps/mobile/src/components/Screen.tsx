@@ -1,4 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { ChevronLeft, type LucideIcon } from 'lucide-react-native';
 import { useCallback, type ReactNode } from 'react';
@@ -202,6 +203,15 @@ export function Screen({
           {content}
         </Animated.ScrollView>
       )}
+      {tabs ? (
+        // Content fades out before the floating tab bar instead of sliding under it (Ddk, Nov 16).
+        <LinearGradient
+          pointerEvents="none"
+          colors={[`${palette.background}00`, palette.background, palette.background]}
+          locations={[0, 0.45, 1]}
+          style={[styles.tabFade, { height: insets.bottom + tabBarHeight + spacing.lg + spacing.xxxl }]}
+        />
+      ) : null}
       {title || back || action ? <Header title={title ?? ''} scrollY={scrollY} back={back} action={action} /> : null}
     </View>
   );
@@ -211,6 +221,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   bar: { position: 'absolute', top: 0, left: 0, right: 0 },
   hairline: { position: 'absolute', left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth },
+  tabFade: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   barRow: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.sm },
   side: { width: kit.rowMinHeight, alignItems: 'flex-start' },
   sideEnd: { alignItems: 'flex-end' },

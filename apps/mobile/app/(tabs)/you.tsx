@@ -7,6 +7,7 @@ import { StyleSheet, View } from 'react-native';
 import { Button, Card, EmptyState, Entrance, ListGroup, ListRow, MonthCalendar, MoodTrend, Screen, SkeletonCard, TabScene, Text, useTheme } from '../../src/components';
 import { APPEARANCES, useAppearance } from '../../src/features/appearance';
 import { logOut, useSession } from '../../src/features/auth/session';
+import { SolaFigure } from '../../src/features/sola/Sola';
 import { activeDays, CALENDAR_MONTHS_BACK, lastDays, localDay, moodTrend, TREND_DAYS, useCheckins, useMe } from '../../src/features/you/data';
 import { kit, radius, spacing } from '../../src/theme/tokens';
 
@@ -32,10 +33,48 @@ export default function YouTab() {
   const stats = me.data?.stats;
   const { palette } = useTheme();
 
+  // A brand-new user sees a first step, not a row of zeros (Ddk, Nov 16).
+  const isNew = stats ? stats.xp === 0 && stats.streak === 0 && !items.length : false;
+
   return (
     <TabScene>
     <Screen title="You" tabs>
       <Entrance index={0}>
+        {isNew ? (
+          <Card>
+            <View style={styles.firstStep}>
+              <SolaFigure size={kit.solaInline} tight />
+              <View style={styles.firstText}>
+                <Text variant="heading">Your first step is tonight</Text>
+                <Text variant="footnote" tone="muted">
+                  One mood check-in on Today starts your streak and your first XP.
+                </Text>
+              </View>
+            </View>
+            <Button label="Check in on Today" variant="secondary" onPress={() => router.navigate('/today')} wide />
+          </Card>
+        ) : (
+          <Card>
+            <View style={styles.stats}>
+              <Stat value={stats ? String(stats.streak) : '–'} label="day streak" />
+              <Stat value={stats ? String(stats.level) : '–'} label="level" />
+              <Stat value={stats ? String(stats.xp) : '–'} label="XP" />
+            </View>
+            {stats ? (
+              <View style={styles.progress} accessible accessibilityRole="progressbar" accessibilityLabel={`${stats.xpToNext} XP to level ${stats.level + 1}`}>
+                <View style={[styles.track, { backgroundColor: palette.separator }]}>
+                  <View style={[styles.bar, { backgroundColor: palette.accent, width: `${Math.round((1 - stats.xpToNext / XP_PER_LEVEL) * 100)}%` }]} />
+                </View>
+                <Text variant="footnote" tone="muted" center>
+                  {stats.xpToNext} XP to level {stats.level + 1}
+                </Text>
+              </View>
+            ) : null}
+          </Card>
+        )}
+      </Entrance>
+
+      <Entrance index={1}>
         {checkins.isPending ? (
           <SkeletonCard lines={3} />
         ) : checkins.isError && !items.length ? (
@@ -51,26 +90,6 @@ export default function YouTab() {
             <MonthCalendar today={localDay(new Date(), tz)} active={activeDays(items, tz)} monthsBack={CALENDAR_MONTHS_BACK} />
           </Card>
         )}
-      </Entrance>
-
-      <Entrance index={1}>
-        <Card>
-          <View style={styles.stats}>
-            <Stat value={stats ? String(stats.streak) : '–'} label="day streak" />
-            <Stat value={stats ? String(stats.level) : '–'} label="level" />
-            <Stat value={stats ? String(stats.xp) : '–'} label="XP" />
-          </View>
-          {stats ? (
-            <View style={styles.progress} accessible accessibilityRole="progressbar" accessibilityLabel={`${stats.xpToNext} XP to level ${stats.level + 1}`}>
-              <View style={[styles.track, { backgroundColor: palette.separator }]}>
-                <View style={[styles.bar, { backgroundColor: palette.accent, width: `${Math.round((1 - stats.xpToNext / XP_PER_LEVEL) * 100)}%` }]} />
-              </View>
-              <Text variant="footnote" tone="muted" center>
-                {stats.xpToNext} XP to level {stats.level + 1}
-              </Text>
-            </View>
-          ) : null}
-        </Card>
       </Entrance>
 
       <Entrance index={2}>
@@ -122,6 +141,8 @@ const styles = StyleSheet.create({
   // Equal columns, so the bar and caption below line up with all three.
   stats: { flexDirection: 'row' },
   stat: { flex: 1, alignItems: 'center', gap: spacing.xs },
+  firstStep: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
+  firstText: { flex: 1, gap: spacing.xs },
   progress: { gap: spacing.sm, marginTop: spacing.sm },
   track: { height: kit.progressHeight, borderRadius: radius.full, overflow: 'hidden' },
   bar: { height: '100%', borderRadius: radius.full },

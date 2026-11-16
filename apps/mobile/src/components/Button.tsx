@@ -27,6 +27,7 @@ export function Button({
   align = 'start',
   accessibilityHint,
   testID,
+  lines = 1,
 }: {
   label: string;
   onPress: () => void;
@@ -40,10 +41,17 @@ export function Button({
   accessibilityHint?: string;
   /** Defaults to `button-<label>`; set it where two buttons on one screen share a label. */
   testID?: string;
+  /** Lines the label may use before it is cut. Long labels (Sola's suggestions) pass more than one. */
+  lines?: number;
 }) {
   const { palette } = useTheme();
   const fill = useFill();
-  const { background, tone, color } = look(palette, fill, variant);
+  const look_ = look(palette, fill, variant);
+  // Disabled reads as "not yet", not broken: a soft fill, a thin edge and readable grey text (Ddk, Nov 16).
+  const quiet = disabled && variant !== 'text';
+  const background = quiet ? palette.tint : look_.background;
+  const tone: TextTone = disabled ? 'muted' : look_.tone;
+  const color = disabled ? palette.muted : look_.color;
   const inactive = disabled || loading;
   return (
     <PressScale
@@ -61,12 +69,15 @@ export function Button({
       style={[
         styles.button,
         variant === 'text' ? styles.textButton : null,
-        { backgroundColor: background, opacity: disabled ? opacity.disabled : 1 },
+        lines > 1 ? styles.multiline : null,
+        { backgroundColor: background },
+        quiet ? { borderWidth: kit.focusBorder / 2, borderColor: palette.separator } : null,
+        disabled && variant === 'text' ? { opacity: opacity.disabled } : null,
       ]}
     >
-      <View style={[styles.content, loading ? styles.hidden : null]}>
+      <View style={[styles.content, lines > 1 ? styles.contentMultiline : null, loading ? styles.hidden : null]}>
         {Icon ? <Icon size={kit.iconSmall} color={color} strokeWidth={kit.iconStrokeBold} /> : null}
-        <Text variant="calloutStrong" tone={tone} numberOfLines={1}>
+        <Text variant="calloutStrong" tone={tone} numberOfLines={lines} style={lines > 1 ? styles.labelMultiline : undefined}>
           {label}
         </Text>
       </View>
@@ -88,5 +99,9 @@ const styles = StyleSheet.create({
   hug: { alignSelf: 'flex-start' },
   hugCenter: { alignSelf: 'center' },
   content: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  // A label on several lines sits left with its icon, and the button grows instead of cutting it.
+  multiline: { paddingVertical: spacing.md, alignItems: 'stretch' },
+  contentMultiline: { justifyContent: 'flex-start' },
+  labelMultiline: { flexShrink: 1 },
   hidden: { opacity: 0 },
 });

@@ -126,7 +126,7 @@ function Checkin({ kind }: { kind: ReflectKind }) {
                 A FEW GENTLE MOVES
               </Text>
               {moves.map((m) => (
-                <Button key={m.text} label={m.text} icon={MOVE_ROUTES[m.action].icon} variant="secondary" onPress={() => router.push(MOVE_ROUTES[m.action].href)} wide />
+                <Button key={m.text} label={m.text} icon={MOVE_ROUTES[m.action].icon} variant="secondary" onPress={() => router.push(MOVE_ROUTES[m.action].href)} wide lines={3} />
               ))}
             </Card>
             <Text variant="footnote" tone="muted" center>

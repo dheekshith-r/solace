@@ -12,13 +12,15 @@ export const colors = {
     onAccent: '#FFFFFF',
     destructive: '#FF383C', // HIG system red (2025). Destructive actions only (Ddk, Nov 6).
   },
+  // Dark grounds are the night navy of Today's sky and the app icon, not pure black, so the calm of
+  // Today carries on to every screen (Ddk, Nov 16). Contrast on surface: muted 7.6:1, accent 7.8:1.
   dark: {
-    background: '#000000',
-    surface: '#1C1C1E',
-    tint: '#2C2C2E',
+    background: '#0B1026',
+    surface: '#161C38',
+    tint: '#212844',
     ink: '#FFFFFF',
     muted: '#AEAEB2',
-    separator: '#3A3A3C',
+    separator: '#2F3756',
     accent: '#5CB8FF',
     onAccent: '#000000',
     destructive: '#FF4245', // HIG system red, dark (2025).
