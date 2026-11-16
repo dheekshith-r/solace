@@ -1,5 +1,5 @@
 import { ArrowUp, Phone } from 'lucide-react-native';
-import { useEffect, useState, type ReactNode } from 'react';
+import { memo, useEffect, useState, type ReactNode } from 'react';
 import { Linking, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { cancelAnimation, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { easing, typing } from '../theme/motion';
@@ -12,13 +12,18 @@ import { PressScale } from './PressScale';
 import { Text } from './Text';
 import { useFill, useTheme } from './ThemeProvider';
 
-/** One message. The user's sits right in the accent; Sola's sits left on the surface. Rises in once. */
-export function ChatBubble({ role, children, footer }: { role: 'user' | 'assistant'; children: string; footer?: ReactNode }) {
+/**
+ * One message. The user's sits right in the accent; Sola's sits left on the surface. Rises in once,
+ * except `instant` (a reply that is streaming in): fully opaque from its first word. Memoised: a token
+ * for the live reply must not re-render the older bubbles.
+ */
+export const ChatBubble = memo(function ChatBubble({ role, children, footer, instant = false }: { role: 'user' | 'assistant'; children: string; footer?: ReactNode; instant?: boolean }) {
   const { palette } = useTheme();
   const fill = useFill();
   const mine = role === 'user';
+  const Row = instant ? View : Entrance;
   return (
-    <Entrance style={[styles.bubbleRow, mine ? styles.mine : styles.theirs]}>
+    <Row style={[styles.bubbleRow, mine ? styles.mine : styles.theirs]}>
       <View
         style={[styles.bubble, mine ? [styles.bubbleMine, { backgroundColor: palette.accent }] : [styles.bubbleTheirs, { backgroundColor: fill }]]}
         accessible
@@ -30,9 +35,9 @@ export function ChatBubble({ role, children, footer }: { role: 'user' | 'assista
         </Text>
       </View>
       {footer}
-    </Entrance>
+    </Row>
   );
-}
+});
 
 function TypingDot({ index, color }: { index: number; color: string }) {
   const t = useSharedValue(0);
@@ -61,7 +66,7 @@ export function TypingBubble() {
   const { palette } = useTheme();
   return (
     <Entrance style={[styles.bubbleRow, styles.theirs]}>
-      <View style={[styles.bubble, styles.bubbleTheirs, styles.dots, { backgroundColor: fill }]} accessible accessibilityLabel="Sola is replying" testID="sola-typing">
+      <View style={[styles.bubble, styles.bubbleTheirs, styles.dots, { backgroundColor: fill }]} accessible accessibilityLabel="Sola is typing" testID="sola-typing">
         {Array.from({ length: TYPING_DOTS }, (_, i) => (
           <TypingDot key={i} index={i} color={palette.accent} />
         ))}

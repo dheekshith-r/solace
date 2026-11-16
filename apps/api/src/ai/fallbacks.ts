@@ -3,7 +3,7 @@
  * Choices are deterministic per user and day, so a fallback doesn't change on every refresh.
  */
 import { createHash } from 'node:crypto';
-import type { AssessmentBand, Goal, Move, Suggestion } from '@solace/shared';
+import type { Goal, Suggestion } from '@solace/shared';
 
 /** A stable index in [0, length) for a key. */
 export function pick<T>(items: readonly T[], key: string): T {
@@ -88,25 +88,6 @@ export function fallbackSuggestion(mood: number | null, key: string): Suggestion
   const options = mood === null ? NEUTRAL_SUGGESTIONS : (SUGGESTIONS_BY_MOOD[mood] ?? NEUTRAL_SUGGESTIONS);
   return pick(options, key);
 }
-
-/** Reflect moves when the model is unavailable, three per band. */
-export const FALLBACK_MOVES: Record<AssessmentBand, readonly Move[]> = {
-  steady: [
-    { text: 'Things look fairly steady. Notice one thing that helped this week and keep it going.', action: 'affirmation' },
-    { text: 'A minute of slow breathing is a nice way to keep this calm going.', action: 'breathe' },
-    { text: 'A quick mood check-in tomorrow can show what keeps you steady.', action: 'checkin' },
-  ],
-  stretched: [
-    { text: 'You’ve been carrying a fair bit. Two minutes of slow breathing can take the edge off.', action: 'breathe' },
-    { text: 'Tell Sola what has felt heaviest lately; putting it into words often helps.', action: 'chat' },
-    { text: 'Log a mood check-in each evening this week to spot what shifts things.', action: 'checkin' },
-  ],
-  strained: [
-    { text: 'This has been a hard stretch. Consider telling someone you trust how you’ve been.', action: 'chat' },
-    { text: 'When it feels like a lot, a slow breath out, longer than the breath in, can help.', action: 'breathe' },
-    { text: 'Come back to Reflect in a few days, so you can see how things are moving.', action: 'reflect' },
-  ],
-};
 
 const GOAL_PHRASES: Record<Goal, string> = {
   calm: 'a calmer day',

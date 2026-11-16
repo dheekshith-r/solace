@@ -1,14 +1,19 @@
 /**
  * POST /conversations/:id/messages: Sola's streamed reply (spec 2.1).
  *
- * 1. Save the user message (before anything can fail, so it is never lost).
+ * 0. Check the user and the conversation (401/404), then open the stream at once.
+ * 1. Save the user message. It runs in parallel with loading the context and starting the model,
+ *    but it is always saved before `done` and before any error (so it is never lost); if the
+ *    insert fails, `error` is sent, never `done`.
  * 2. Safety pre-check. On a hit: the fixed caring reply, a `crisis` event, and no model call.
  * 3. Context: system prompt, profile, and (only with personalize on) recent moods, the latest
  *    Reflect result and the conversation summary; plus the last 12 messages.
- * 4. Stream the reply model as `delta` events. A 429/5xx/timeout before the first delta is
- *    retried once on Flash-Lite; a second failure sends `error`.
- * 5. Save the reply, classify it with Flash-Lite, send `meta`, then `done`.
- * 6. Every 10 messages, refresh the summary in the background, after `done`.
+ * 4. Stream the reply model as `delta` events. A 429/5xx/timeout before the first delta goes to
+ *    Flash-Lite at once; a primary with no first delta after `hedgeMs` is hedged: Flash-Lite
+ *    starts in parallel and whichever speaks first wins. A second failure sends `error`.
+ * 5. Save the reply and send `done` (the app unlocks the composer there). Then classify it with
+ *    Flash-Lite, save the labels, send `meta`, and end the stream.
+ * 6. Every 10 messages, refresh the summary in the background, after the stream has ended.
  */
 import {
   conversationIdParamsSchema,
@@ -17,7 +22,8 @@ import {
   SUGGESTED_ACTIONS,
   type SuggestedAction,
 } from '@solace/shared';
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+import { and, desc, eq, isNull, ne, sql } from 'drizzle-orm';
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -26,7 +32,6 @@ import {
   type AiClient,
   type ChatTurn,
   type ModelRole,
-  PRIMARY_503_BACKOFF_MS,
   toAiError,
 } from '../ai/client';
 import { loadHistory } from '../ai/context';
@@ -72,8 +77,8 @@ export type ChatTimeouts = {
   classifyMs: number;
   summaryMs: number;
   heartbeatMs: number;
-  /** Waits before each retry of the primary after a 503 (see PRIMARY_503_BACKOFF_MS). */
-  primary503BackoffMs: readonly number[];
+  /** With no first delta from the primary after this long, the fallback starts in parallel (the first to speak wins). */
+  hedgeMs: number;
 };
 
 export const DEFAULT_CHAT_TIMEOUTS: ChatTimeouts = {
@@ -83,10 +88,8 @@ export const DEFAULT_CHAT_TIMEOUTS: ChatTimeouts = {
   classifyMs: 4_000,
   summaryMs: 20_000,
   heartbeatMs: 15_000,
-  primary503BackoffMs: PRIMARY_503_BACKOFF_MS,
+  hedgeMs: 2_500,
 };
-
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 const classification = z.object({
   mood: z.number().int().min(1).max(5),
@@ -159,6 +162,8 @@ export function registerMessageRoutes(
    */
   async function insertMessage(
     values: {
+      /** A caller-chosen id, so the row can be referred to before the insert returns. */
+      id?: string;
       conversationId: string;
       role: 'user' | 'assistant';
       content: string;
@@ -176,8 +181,8 @@ export function registerMessageRoutes(
     // clock_timestamp(), not now(): two messages saved in quick succession must never tie.
     const rows = await executor.execute<{ id: string; message_count: number }>(sql`
       with inserted as (
-        insert into messages (conversation_id, role, content, flagged_crisis, suggested_action, created_at)
-        select ${values.conversationId}::uuid, ${values.role}::message_role, ${values.content},
+        insert into messages (id, conversation_id, role, content, flagged_crisis, suggested_action, created_at)
+        select coalesce(${values.id ?? null}::uuid, gen_random_uuid()), ${values.conversationId}::uuid, ${values.role}::message_role, ${values.content},
           ${values.flaggedCrisis ?? false}, ${values.suggestedAction ?? null}::suggested_action,
           clock_timestamp()
         ${guard}
@@ -214,41 +219,121 @@ export function registerMessageRoutes(
   }
 
   /**
-   * Streams one model's reply into `sse`. Returns the full text, or throws AiError. `sent` tells
-   * the caller whether any delta reached the client (then retrying would duplicate text).
+   * Streams the reply into `sse` and returns the full text, or throws AiError. `progress.sent` tells
+   * the caller whether any delta reached the client.
+   *
+   * The primary model starts first. A primary failure that another model can fix (429, 5xx including
+   * 503, timeout) starts the fallback at once, with no back-off. A primary with no first delta after
+   * `hedgeMs` gets the fallback started in parallel; the first model to speak wins and the other is
+   * aborted. After the first delta there is no switching (it would duplicate text).
    */
-  async function streamFrom(
-    model: ModelRole,
+  async function streamReply(
     request: { system: string; turns: ChatTurn[] },
     sse: SseStream,
-    progress: { sent: boolean },
+    progress: { sent: boolean; stop: () => boolean; first: () => void },
+    outcome: { model: ModelRole | null; primary503s: number; fellBack: boolean },
+    log: FastifyBaseLogger,
   ) {
-    const controller = new AbortController();
-    const onClientGone = () => controller.abort();
-    sse.signal.addEventListener('abort', onClientGone, { once: true });
+    type Attempt = {
+      model: ModelRole;
+      controller: AbortController;
+      iterator: AsyncGenerator<string>;
+      release: () => void;
+    };
+    type Settled = { attempt: Attempt; result: IteratorResult<string> } | { attempt: Attempt; error: AiError };
+
+    const start = (model: ModelRole): Attempt => {
+      const controller = new AbortController();
+      const onClientGone = () => controller.abort();
+      sse.signal.addEventListener('abort', onClientGone, { once: true });
+      // Lazy: ai.stream() runs on the first read, so a synchronous throw is reported like any failure.
+      const source = (async function* () {
+        yield* ai.stream({ model, purpose: 'reply', system: request.system, turns: request.turns, signal: controller.signal });
+      })();
+      const iterator = guardStream(source, { firstMs: timeouts.firstDeltaMs, idleMs: timeouts.idleMs, controller });
+      return { model, controller, iterator, release: () => sse.signal.removeEventListener('abort', onClientGone) };
+    };
+    const pull = (attempt: Attempt): Promise<Settled> =>
+      attempt.iterator.next().then(
+        (result): Settled => ({ attempt, result }),
+        (error: unknown): Settled => ({ attempt, error: toAiError(error, attempt.controller.signal) }),
+      );
+    const drop = (attempt: Attempt) => {
+      attempt.controller.abort();
+      attempt.iterator.return(undefined).catch(() => undefined);
+      attempt.release();
+    };
+
+    const primary = start(CHAT_PRIMARY);
+    const started: Attempt[] = [primary];
+    const racing = new Map<Attempt, Promise<Settled>>([[primary, pull(primary)]]);
+    const startFallback = () => {
+      const attempt = start(CHAT_FALLBACK);
+      started.push(attempt);
+      outcome.fellBack = true;
+      racing.set(attempt, pull(attempt));
+    };
+    let hedgeTimer: NodeJS.Timeout | undefined;
+    let hedgeOpen = true;
+    const hedge = new Promise<'hedge'>((resolve) => {
+      hedgeTimer = setTimeout(() => resolve('hedge'), timeouts.hedgeMs);
+    });
+
     let text = '';
     try {
-      const source = ai.stream({
-        model,
-        purpose: 'reply',
-        system: request.system,
-        turns: request.turns,
-        signal: controller.signal,
-      });
-      for await (const chunk of guardStream(source, {
-        firstMs: timeouts.firstDeltaMs,
-        idleMs: timeouts.idleMs,
-        controller,
-      })) {
-        if (sse.closed) throw new AiError('aborted');
-        text += chunk;
+      let winner: Attempt | null = null;
+      let last: AiError | null = null;
+      while (!winner) {
+        if (racing.size === 0) throw last ?? new AiError('unavailable');
+        const settled = await Promise.race<Settled | 'hedge'>([...racing.values(), ...(hedgeOpen ? [hedge] : [])]);
+        if (settled === 'hedge') {
+          hedgeOpen = false;
+          if (started.length === 1 && !sse.closed) startFallback();
+          continue;
+        }
+        racing.delete(settled.attempt);
+        if ('result' in settled && !settled.result.done) {
+          winner = settled.attempt;
+          text = settled.result.value;
+          break;
+        }
+        // A stream that ends with nothing in it is a failed attempt too.
+        const failure = 'error' in settled ? settled.error : new AiError('invalid_output');
+        const attempt = settled.attempt;
+        log.warn({ purpose: 'reply', model: attempt.model, kind: failure.kind, status: failure.status }, 'ai call failed');
+        if (attempt === primary && failure.status === 503) outcome.primary503s += 1;
+        if (!last || last.kind !== 'blocked') last = failure;
+        if (attempt === primary) {
+          // A safety block or a bad request would be the same on any model: stop here.
+          if (failure.kind === 'blocked' || !failure.retryable) throw failure;
+          hedgeOpen = false;
+          if (started.length === 1 && !sse.closed) startFallback();
+        }
+      }
+      for (const other of racing.keys()) drop(other);
+      racing.clear();
+      outcome.model = winner.model;
+      const emit = (chunk: string) => {
+        if (sse.closed || progress.stop()) throw new AiError('aborted');
+        if (!progress.sent) progress.first();
         progress.sent = true;
         sse.send('delta', { text: chunk });
+      };
+      emit(text);
+      for (;;) {
+        let next: IteratorResult<string>;
+        try {
+          next = await winner.iterator.next();
+        } catch (error) {
+          throw toAiError(error, winner.controller.signal);
+        }
+        if (next.done) break;
+        emit(next.value);
+        text += next.value;
       }
-    } catch (error) {
-      throw toAiError(error, controller.signal);
     } finally {
-      sse.signal.removeEventListener('abort', onClientGone);
+      clearTimeout(hedgeTimer);
+      for (const attempt of started) drop(attempt);
     }
     if (text.trim().length === 0) throw new AiError('invalid_output');
     return text;
@@ -333,6 +418,7 @@ export function registerMessageRoutes(
     },
     async (request, reply) => {
       const log = request.log;
+      const startedAt = performance.now();
       const conversationId = request.params.id;
       if (!isUuid(conversationId)) throw conversationNotFound();
       // User and conversation in one round trip: no user row means the account is gone (401);
@@ -351,10 +437,10 @@ export function registerMessageRoutes(
       if (!conversation) throw conversationNotFound();
       const countBefore = conversation.messageCount;
       const retryOf = request.body.retryOf;
+      const selectMs = Math.round(performance.now() - startedAt);
 
-      // 1. Save (or, for a retry, find) the user message before streaming starts.
-      let userMessage: { id: string; content: string; flaggedCrisis: boolean };
-      let count: number;
+      // A retry finds its user message first: a wrong id is a plain 409, before any stream opens.
+      let retried: { id: string; content: string; flaggedCrisis: boolean } | null = null;
       if (retryOf) {
         const [latest] = await db
           .select()
@@ -365,19 +451,44 @@ export function registerMessageRoutes(
         if (!latest || latest.id !== retryOf || latest.role !== 'user') {
           throw new ApiError(409, 'nothing_to_retry', 'That message already has a reply.');
         }
-        userMessage = latest;
-        count = countBefore;
-      } else {
-        const flaggedCrisis = checkSafety(request.body.text).crisis;
-        const saved = await saveMessage({
-          conversationId: conversation.id,
-          role: 'user',
-          content: request.body.text,
-          flaggedCrisis,
-        });
-        userMessage = { id: saved.id, content: request.body.text, flaggedCrisis };
-        count = saved.count;
+        retried = latest;
       }
+
+      let count = countBefore;
+      const timings: { select: number; insert?: number; history?: number; firstDelta?: number; done?: number } = {
+        select: selectMs,
+      };
+      const since = () => Math.round(performance.now() - startedAt);
+
+      const sse = openSse(reply, { heartbeatMs: timeouts.heartbeatMs });
+
+      // 1. Save the user message. It starts now, in parallel with everything below, and is awaited
+      // (`ensureSaved`) before any reply is saved or `done` is sent, so it is never lost.
+      const userMessage = retried ?? {
+        id: randomUUID(),
+        content: request.body.text,
+        flaggedCrisis: checkSafety(request.body.text).crisis,
+      };
+      let insertFailed = false;
+      const insert: Promise<void> = retried
+        ? Promise.resolve()
+        : saveMessage({
+            id: userMessage.id,
+            conversationId: conversation.id,
+            role: 'user',
+            content: userMessage.content,
+            flaggedCrisis: userMessage.flaggedCrisis,
+          }).then(
+            (saved) => {
+              count = saved.count;
+              timings.insert = since();
+            },
+            (error: unknown) => {
+              insertFailed = true;
+              throw error;
+            },
+          );
+      insert.catch(() => undefined); // Reported where it is awaited; never an unhandled rejection.
 
       /** Saves the assistant reply; for a retry, only if no other retry answered first. */
       const saveReply = async (values: { content: string; suggestedAction?: SuggestedAction }) => {
@@ -394,6 +505,7 @@ export function registerMessageRoutes(
        */
       const sendCrisis = async (language: CrisisLanguage, replace: boolean) => {
         const text = crisisReply(language);
+        await insert;
         if (replace) sse.send('crisis', { helpline: HELPLINE, replace: true });
         sse.send('delta', { text });
         const saved = await saveReply({ content: text, suggestedAction: 'none' });
@@ -402,11 +514,11 @@ export function registerMessageRoutes(
         else sse.send('error', alreadyAnswered());
       };
 
-      const sse = openSse(reply, { heartbeatMs: timeouts.heartbeatMs });
       try {
         // 2. Safety pre-check: the model is never called.
         const safety = checkSafety(userMessage.content);
         if (safety.crisis) {
+          await insert;
           if (!userMessage.flaggedCrisis) {
             await db.update(messages).set({ flaggedCrisis: true }).where(eq(messages.id, userMessage.id));
           }
@@ -418,16 +530,25 @@ export function registerMessageRoutes(
         // 3. Context. Flagged messages stay in the last 12 for continuity (Sola should know what
         // was just said), but any flag makes the conversation crisis-sensitive, which adds a
         // safe-mode note to the system prompt. Summaries leave flagged messages out (summarize).
-        const [history, recent] = await Promise.all([
+        // A new message is not read back from the database (its insert may still be running):
+        // the 11 older messages are read, and the new one is added in memory.
+        const [history, older] = await Promise.all([
           loadHistory(db, user, { moods: CONTEXT_MOODS, conversationId: conversation.id }),
           db
             .select({ role: messages.role, content: messages.content, flagged: messages.flaggedCrisis })
             .from(messages)
-            .where(eq(messages.conversationId, conversation.id))
+            .where(
+              retried
+                ? eq(messages.conversationId, conversation.id)
+                : and(eq(messages.conversationId, conversation.id), ne(messages.id, userMessage.id)),
+            )
             .orderBy(desc(messages.createdAt), desc(messages.id))
-            .limit(CONTEXT_MESSAGES),
+            .limit(retried ? CONTEXT_MESSAGES : CONTEXT_MESSAGES - 1),
         ]);
-        const turns = toTurns(recent.reverse());
+        timings.history = since();
+        const recent = older.reverse();
+        if (!retried) recent.push({ role: 'user', content: userMessage.content, flagged: userMessage.flaggedCrisis });
+        const turns = toTurns(recent);
         const system = chatSystemPrompt({
           profile: user,
           history,
@@ -435,15 +556,9 @@ export function registerMessageRoutes(
           crisisSensitive: recent.some((row) => row.flagged),
         });
 
-        // 4. Stream, with one fallback to Flash-Lite. A safety block from the provider is
+        // 4. Stream, with the fallback model as a hedge. A safety block from the provider is
         // answered with the crisis reply, never an error.
-        const progress = { sent: false };
-        const onBlocked = async () => {
-          await db.update(messages).set({ flaggedCrisis: true }).where(eq(messages.id, userMessage.id));
-          // Same language heuristic as the pre-check, since no Hinglish pattern matched here.
-          await sendCrisis(guessLanguage(userMessage.content), progress.sent);
-          log.info({ crisis: true, blocked: true }, 'provider safety block');
-        };
+        const progress = { sent: false, stop: () => insertFailed, first: () => (timings.firstDelta = since()) };
         // One line per reply, for measuring 503s: which model answered, how many 503s the
         // primary gave, and whether it fell back. Never any text.
         const outcome = { model: null as ModelRole | null, primary503s: 0, fellBack: false };
@@ -452,62 +567,36 @@ export function registerMessageRoutes(
           aiStats.record(outcome);
         };
 
-        let primaryFailure: AiError | null = null;
-        let answered: string | null = null;
-        // Primary first. A 503 before any delta is retried after each backoff; anything else
-        // (or the last 503) moves on to the fallback decision below.
-        for (let attempt = 0; ; attempt += 1) {
-          try {
-            answered = await streamFrom(CHAT_PRIMARY, { system, turns }, sse, progress);
-            outcome.model = CHAT_PRIMARY;
-            break;
-          } catch (error) {
-            const failure = toAiError(error);
-            log.warn({ purpose: 'reply', model: CHAT_PRIMARY, kind: failure.kind, status: failure.status }, 'ai call failed');
-            if (failure.status === 503) outcome.primary503s += 1;
-            const backoff = timeouts.primary503BackoffMs[attempt];
-            if (failure.status === 503 && backoff !== undefined && !progress.sent && !sse.closed) {
-              await sleep(backoff);
-              continue;
-            }
-            primaryFailure = failure;
-            break;
-          }
-        }
-
-        if (primaryFailure) {
-          if (primaryFailure.kind === 'blocked' && !sse.closed) {
-            recordOutcome();
-            return await onBlocked();
-          }
-          if (sse.closed || progress.sent || !primaryFailure.retryable) {
-            recordOutcome();
-            sse.send('error', replyFailed());
+        let text: string;
+        try {
+          text = await streamReply({ system, turns }, sse, progress, outcome, log);
+        } catch (error) {
+          const failure = toAiError(error);
+          recordOutcome();
+          if (failure.kind === 'blocked' && !sse.closed) {
+            await insert;
+            await db.update(messages).set({ flaggedCrisis: true }).where(eq(messages.id, userMessage.id));
+            // Same language heuristic as the pre-check, since no Hinglish pattern matched here.
+            await sendCrisis(guessLanguage(userMessage.content), progress.sent);
+            log.info({ crisis: true, blocked: true }, 'provider safety block');
             return;
           }
-          outcome.fellBack = true;
-          try {
-            answered = await streamFrom(CHAT_FALLBACK, { system, turns }, sse, progress);
-            outcome.model = CHAT_FALLBACK;
-          } catch (fallbackError) {
-            const second = toAiError(fallbackError);
-            log.warn({ purpose: 'reply', model: CHAT_FALLBACK, kind: second.kind, status: second.status }, 'ai call failed');
-            recordOutcome();
-            if (second.kind === 'blocked' && !sse.closed) return await onBlocked();
-            sse.send('error', replyFailed());
-            return;
-          }
+          await insert.catch(() => undefined); // The user message is saved before anything can fail.
+          sse.send('error', replyFailed());
+          return;
         }
         recordOutcome();
-        if (answered === null) throw new Error('reply loop ended without an answer');
-        const text = answered;
 
-        // 5. Save the reply first, then classify it.
+        // 5. The user message is saved first, then the reply; `done` follows at once, so the app
+        // can unlock the composer. Classifying comes after, and its result arrives as `meta`.
+        await insert;
         const saved = await saveReply({ content: text });
         if (!saved) {
           sse.send('error', alreadyAnswered());
           return;
         }
+        sse.send('done', { messageId: saved.id });
+        timings.done = since();
         const meta = await classify(userMessage.content, text, conversation.title === null, log);
         try {
           await db
@@ -529,12 +618,14 @@ export function registerMessageRoutes(
           );
         }
         sse.send('meta', meta);
-        sse.send('done', { messageId: saved.id });
       } catch (error) {
         log.error({ errName: error instanceof Error ? error.name : 'unknown' }, 'message stream failed');
         sse.send('error', replyFailed());
       } finally {
+        await insert.catch(() => undefined);
         sse.end();
+        // Milliseconds since the request began; numbers only.
+        log.info({ event: 'chat_timings', ...timings }, 'chat_timings');
         // 6. Background summary, after the stream has closed. Memory only with personalize on.
         if (user.personalize && Math.floor(countBefore / SUMMARY_EVERY) < Math.floor(count / SUMMARY_EVERY)) {
           tasks.run('summary', log, () => summarize(conversation.id));

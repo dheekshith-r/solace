@@ -2,11 +2,11 @@ import {
   assessmentBand,
   assessmentResponseSchema,
   errorResponseSchema,
+  FALLBACK_MOVES,
   needsSupport,
 } from '@solace/shared';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { FALLBACK_MOVES } from '../ai/fallbacks';
 import { activityLog, assessments, conversations, moodCheckins, users } from '../db/schema';
 import { fakeAi, unavailable } from '../test/fake-ai';
 import { bearer, signup, useTestDb, type TestApp } from '../test/helpers';

@@ -82,6 +82,18 @@ export function refreshSession(): Promise<string> {
   return inFlight;
 }
 
+/** True when the access token is missing, unreadable, or ends within `withinMs`. */
+export function accessTokenStale(token: string | null, withinMs: number, now = Date.now()): boolean {
+  if (!token) return true;
+  try {
+    const part = token.split('.')[1] ?? '';
+    const payload = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/'))) as { exp?: number };
+    return typeof payload.exp !== 'number' || payload.exp * 1000 - now < withinMs;
+  } catch {
+    return true;
+  }
+}
+
 /** A request as the signed-in user. On a 401 it refreshes once and retries the original request once. */
 export async function authed<T = void>(path: string, options: Omit<Parameters<typeof request<T>>[1] & object, 'token'> = {}): Promise<T> {
   const token = useSession.getState().accessToken ?? (await refreshSession());

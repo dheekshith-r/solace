@@ -15,6 +15,7 @@ import { ThemeProvider, ToastProvider } from '../src/components';
 import { persistOptions, queryClient } from '../src/lib/queryClient';
 import { NotificationRouter } from '../src/features/notifications/NotificationRouter';
 import { AuthGate } from '../src/features/auth/AuthGate';
+import { useResumeWarmup } from '../src/features/auth/useResumeWarmup';
 import { useResolvedScheme } from '../src/features/appearance';
 
 // The native splash stays up until app/index.tsx has opened the first screen, then fades.
@@ -23,6 +24,7 @@ SplashScreen.setOptions({ duration: 400, fade: true });
 
 export default function RootLayout() {
   const [loaded] = useFonts({ PlusJakartaSans_400Regular, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold });
+  useResumeWarmup();
   const scheme = useResolvedScheme();
   const background = colors[scheme].background;
   // The native window shows through during any transition: keep it the theme's background, not white.

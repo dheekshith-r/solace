@@ -14,7 +14,7 @@ export function createDb(databaseUrl: string) {
     // Seconds a query may wait for a free connection before failing, instead of hanging a request.
     queue_timeout: 10,
     max: 5,
-    idle_timeout: 20,
+    idle_timeout: 240, // Seconds. Keeps warm connections between chats: a new one costs a TCP + TLS + auth handshake.
     connect_timeout: 10,
   });
   const db = drizzle(connection, { schema });

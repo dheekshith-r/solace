@@ -1,4 +1,6 @@
 import { ApiError, request, withQuietRetry } from '../../../lib/http';
+import { shouldPersist } from '../../../lib/queryClient';
+import { accessTokenStale } from '../session';
 import { signUpErrors } from '../AuthForms';
 import { needsSignIn, safeNext } from '../AuthGate';
 
@@ -196,5 +198,31 @@ describe('sign-up validation', () => {
 
   it('passes a complete form', () => {
     expect(Object.values(signUpErrors({ name: 'Ddk', email: 'ddk@example.com', password: 'longenough', adult: true })).some(Boolean)).toBe(false);
+  });
+});
+
+describe('access token expiry', () => {
+  const token = (exp: number) => `h.${btoa(JSON.stringify({ exp })).replace(/=/g, '')}.s`;
+  const now = Date.UTC(2026, 10, 15, 12, 0, 0);
+  const at = (secondsFromNow: number) => token(now / 1000 + secondsFromNow);
+
+  it('is stale when missing, unreadable, or ending within the window', () => {
+    expect(accessTokenStale(null, 120_000, now)).toBe(true);
+    expect(accessTokenStale('not-a-token', 120_000, now)).toBe(true);
+    expect(accessTokenStale(at(60), 120_000, now)).toBe(true);
+    expect(accessTokenStale(at(-5), 120_000, now)).toBe(true);
+  });
+
+  it('is fresh when it ends after the window', () => {
+    expect(accessTokenStale(at(600), 120_000, now)).toBe(false);
+  });
+});
+
+describe('saved query cache', () => {
+  const ok = { status: 'success', fetchStatus: 'idle' } as never;
+  it('keeps small queries and leaves chat threads out', () => {
+    expect(shouldPersist({ queryKey: ['today'], state: ok })).toBe(true);
+    expect(shouldPersist({ queryKey: ['conversations'], state: ok })).toBe(true);
+    expect(shouldPersist({ queryKey: ['messages', 'c1'], state: ok })).toBe(false);
   });
 });

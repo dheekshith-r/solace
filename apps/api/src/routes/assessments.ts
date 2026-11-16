@@ -10,6 +10,7 @@ import {
   assessmentBand,
   assessmentRequestSchema,
   assessmentResponseSchema,
+  FALLBACK_MOVES,
   MOVE_ACTIONS,
   type Move,
   needsSupport,
@@ -20,7 +21,6 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { type AiClient, toAiError } from '../ai/client';
 import { loadHistory } from '../ai/context';
-import { FALLBACK_MOVES } from '../ai/fallbacks';
 import { withDeadline } from '../ai/guard';
 import { MOVES_SCHEMA, MOVES_SYSTEM, movesPrompt } from '../ai/prompts';
 import type { Clock } from '../auth/tokens';

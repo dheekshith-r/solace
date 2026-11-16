@@ -18,6 +18,14 @@ type Destination = '/today' | '/onboarding' | '/sign-up';
 /** Where to go: signed in (or a cached user while offline) goes to Today. */
 async function decide(onboarded: boolean): Promise<Destination> {
   if (!(await hasStoredSession())) return onboarded ? '/sign-up' : '/onboarding';
+  if (useSession.getState().user) {
+    // Cached user: Today opens at once. The session refreshes in the background; a revoked session (401)
+    // runs clearLocal, which empties the user, and AuthGate then sends the app to log-in.
+    void refreshSession()
+      .then(() => loadMe())
+      .catch(() => undefined);
+    return '/today';
+  }
   try {
     await refreshSession();
     void loadMe().catch(() => undefined);

@@ -9,7 +9,7 @@ import {
 } from '@solace/shared';
 import { count, eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
-import { AiError, PRIMARY_503_BACKOFF_MS } from '../ai/client';
+import { AiError } from '../ai/client';
 import { crisisReply } from '../ai/safety';
 import { CRISIS_SENSITIVE_NOTE, SOLA_SYSTEM_PROMPT } from '../ai/prompts';
 import { DEFAULT_RATE_LIMITS } from '../app';
@@ -64,7 +64,7 @@ describe('POST /conversations/:id/messages', () => {
     });
     expect(response.statusCode).toBe(200);
     expect(response.headers['content-type']).toMatch(/^text\/event-stream/);
-    expect(types).toEqual(['delta', 'delta', 'delta', 'meta', 'done']);
+    expect(types).toEqual(['delta', 'delta', 'delta', 'done', 'meta']);
     expect(events.filter((e) => e.event === 'delta').map((e) => (e.data as { text: string }).text)).toEqual(DEFAULT_REPLY);
     expect(dataOf(events, 'meta')).toEqual({ mood: 2, suggestedAction: 'breathe', title: 'Exam night nerves' });
 
@@ -190,7 +190,7 @@ describe('POST /conversations/:id/messages', () => {
     const conversation = await newConversation(app, accessToken);
 
     const { events, types } = await send(app, accessToken, conversation.id, { text: 'rough day' });
-    expect(types).toEqual(['delta', 'delta', 'meta', 'done']);
+    expect(types).toEqual(['delta', 'delta', 'done', 'meta']);
     expect(ai.calls.stream.map((c) => c.model)).toEqual([P, F]);
     // Same prompt on both models.
     expect(ai.calls.stream[1]?.system).toBe(ai.calls.stream[0]?.system);
@@ -212,21 +212,21 @@ describe('POST /conversations/:id/messages', () => {
     const conversation = await newConversation(app, accessToken);
 
     const { types } = await send(app, accessToken, conversation.id, { text: 'hi' });
-    expect(types).toEqual(['delta', 'meta', 'done']);
+    expect(types).toEqual(['delta', 'done', 'meta']);
     expect(ai.calls.stream.map((c) => c.model)).toEqual([P, F]);
   });
 
-  describe('reply model policy: 503 retries on the primary', () => {
+  describe('reply model policy: 503 goes straight to the fallback; a slow primary is hedged', () => {
     const replyModelLines = (lines: string[]) =>
       lines
         .map((line) => JSON.parse(line) as Record<string, unknown>)
         .filter((entry) => entry.event === 'reply_model');
 
-    it('a 503 then success on the primary: no fallback, after the first backoff', async () => {
+    it('a 503 from the primary goes to the fallback at once, with no back-off and no second primary call', async () => {
       const { lines, logger } = captureLogs();
       const ai = fakeAi({
-        stream: (_request, attempt) =>
-          attempt === 1 ? failing(new AiError('unavailable', 503)) : chunks(['Second ', 'try.']),
+        stream: (request) =>
+          request.model === P ? failing(new AiError('unavailable', 503)) : chunks(['Lite ', 'here.']),
       });
       const app = ctx.app({ ai: ai.client, logger });
       const { accessToken } = await signup(app);
@@ -234,52 +234,89 @@ describe('POST /conversations/:id/messages', () => {
 
       const started = Date.now();
       const { types } = await send(app, accessToken, conversation.id, { text: 'SECRET-503 text' });
-      expect(Date.now() - started).toBeGreaterThanOrEqual(PRIMARY_503_BACKOFF_MS[0]! - 20);
-      expect(types).toEqual(['delta', 'delta', 'meta', 'done']);
-      expect(ai.calls.stream.map((c) => c.model)).toEqual([P, P]);
-      expect((await messagesOf(conversation.id))[1]?.content).toBe('Second try.');
+      expect(Date.now() - started).toBeLessThan(400);
+      expect(types).toEqual(['delta', 'delta', 'done', 'meta']);
+      expect(ai.calls.stream.map((c) => c.model)).toEqual([P, F]);
+      expect((await messagesOf(conversation.id))[1]?.content).toBe('Lite here.');
       expect(replyModelLines(lines)).toEqual([
-        expect.objectContaining({ level: 30, event: 'reply_model', model: P, primary503s: 1, fellBack: false }),
-      ]);
-      expect(lines.join('\n')).not.toContain('SECRET');
-      expect(lines.join('\n')).not.toContain('Second try');
-    });
-
-    it('three 503s from the primary, then the Flash-Lite fallback answers', async () => {
-      const { lines, logger } = captureLogs();
-      const ai = fakeAi({
-        stream: (request) =>
-          request.model === P ? failing(new AiError('unavailable', 503)) : chunks(['Lite here.']),
-      });
-      const app = ctx.app({ ai: ai.client, logger, chatTimeouts: { primary503BackoffMs: [5, 10] } });
-      const { accessToken } = await signup(app);
-      const conversation = await newConversation(app, accessToken);
-
-      const { types } = await send(app, accessToken, conversation.id, { text: 'SECRET-503 again' });
-      expect(types).toEqual(['delta', 'meta', 'done']);
-      expect(ai.calls.stream.map((c) => c.model)).toEqual([P, P, P, F]);
-      expect(replyModelLines(lines)).toEqual([
-        expect.objectContaining({ event: 'reply_model', model: F, primary503s: 3, fellBack: true }),
+        expect.objectContaining({ level: 30, event: 'reply_model', model: F, primary503s: 1, fellBack: true }),
       ]);
       expect(lines.join('\n')).not.toContain('SECRET');
       expect(lines.join('\n')).not.toContain('Lite here');
     });
 
-    it('the default backoff is 400 ms then 1 s', () => {
-      expect(DEFAULT_CHAT_TIMEOUTS.primary503BackoffMs).toEqual([400, 1_000]);
+    it('a fast primary: the fallback is never called', async () => {
+      const ai = fakeAi({ stream: () => chunks(['Quick ', 'reply.']) });
+      const app = ctx.app({ ai: ai.client, chatTimeouts: { hedgeMs: 200 } });
+      const { accessToken } = await signup(app);
+      const conversation = await newConversation(app, accessToken);
+
+      const { types } = await send(app, accessToken, conversation.id, { text: 'hi' });
+      expect(types).toEqual(['delta', 'delta', 'done', 'meta']);
+      // Past the hedge time, still only the primary was called.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(ai.calls.stream.map((c) => c.model)).toEqual([P]);
+    });
+
+    it('a slow primary: the fallback starts after hedgeMs, wins, and the primary is aborted', async () => {
+      const { lines, logger } = captureLogs();
+      const ai = fakeAi({
+        stream: (request) => (request.model === P ? stalled(request.signal) : chunks(['Fallback ', 'won.'])),
+      });
+      const app = ctx.app({ ai: ai.client, logger, chatTimeouts: { hedgeMs: 60, firstDeltaMs: 2_000 } });
+      const { accessToken } = await signup(app);
+      const conversation = await newConversation(app, accessToken);
+
+      const started = Date.now();
+      const { types } = await send(app, accessToken, conversation.id, { text: 'hi' });
+      expect(Date.now() - started).toBeLessThan(1_500);
+      expect(types).toEqual(['delta', 'delta', 'done', 'meta']);
+      expect(ai.calls.stream.map((c) => c.model)).toEqual([P, F]);
+      expect(ai.calls.stream[0]?.signal?.aborted).toBe(true);
+      expect((await messagesOf(conversation.id))[1]?.content).toBe('Fallback won.');
+      expect(replyModelLines(lines)).toEqual([expect.objectContaining({ model: F, fellBack: true })]);
+    });
+
+    it('a primary that speaks after the hedge started still wins, and the fallback is aborted', async () => {
+      const ai = fakeAi({
+        stream: (request) =>
+          request.model === P
+            ? (async function* () {
+                await new Promise((resolve) => setTimeout(resolve, 120));
+                yield 'Primary ';
+                yield 'answer.';
+              })()
+            : stalled(request.signal),
+      });
+      const app = ctx.app({ ai: ai.client, chatTimeouts: { hedgeMs: 40, firstDeltaMs: 2_000 } });
+      const { accessToken } = await signup(app);
+      const conversation = await newConversation(app, accessToken);
+
+      const { types } = await send(app, accessToken, conversation.id, { text: 'hi' });
+      expect(types).toEqual(['delta', 'delta', 'done', 'meta']);
+      expect(ai.calls.stream.map((c) => c.model)).toEqual([P, F]);
+      expect(ai.calls.stream[1]?.signal?.aborted).toBe(true);
+      expect((await messagesOf(conversation.id))[1]?.content).toBe('Primary answer.');
+    });
+
+    it('the default hedge is 2.5 s', () => {
+      expect(DEFAULT_CHAT_TIMEOUTS.hedgeMs).toBe(2_500);
     });
 
     it('GET /health/ai counts replies, primary 503s and fallbacks, with no auth and no user data', async () => {
-      let call = 0;
+      let replies = 0;
       const ai = fakeAi({
         stream: (request) => {
-          call += 1;
-          // Reply 1: 503 then success. Reply 2: three 503s, then fallback. Reply 3: clean.
-          if (call === 1 || (call >= 3 && call <= 5)) return failing(new AiError('unavailable', 503));
-          return chunks([request.model === F ? 'lite' : 'ok']);
+          if (request.model === P) {
+            replies += 1;
+            // Replies 1 and 2: the primary answers 503, so the fallback answers. Reply 3: clean.
+            if (replies <= 2) return failing(new AiError('unavailable', 503));
+            return chunks(['ok']);
+          }
+          return chunks(['lite']);
         },
       });
-      const app = ctx.app({ ai: ai.client, chatTimeouts: { primary503BackoffMs: [5, 10] } });
+      const app = ctx.app({ ai: ai.client });
       const before = await app.inject({ method: 'GET', url: '/health/ai' });
       expect(before.statusCode).toBe(200);
       expect(before.json()).toEqual({ replies: 0, primary503: 0, fallbacks: 0 });
@@ -289,7 +326,7 @@ describe('POST /conversations/:id/messages', () => {
       for (const text of ['one', 'two', 'three']) await send(app, accessToken, conversation.id, { text });
 
       const after = await app.inject({ method: 'GET', url: '/health/ai' });
-      expect(after.json()).toEqual({ replies: 3, primary503: 4, fallbacks: 1 });
+      expect(after.json()).toEqual({ replies: 3, primary503: 2, fallbacks: 2 });
       expect(after.headers['cache-control']).toBe('no-store');
     });
   });
@@ -314,7 +351,7 @@ describe('POST /conversations/:id/messages', () => {
     // A retry answers the saved message without saving it again.
     healthy = true;
     const retry = await send(app, accessToken, conversation.id, { text: 'are you there?', retryOf: saved[0]?.id });
-    expect(retry.types).toEqual(['delta', 'meta', 'done']);
+    expect(retry.types).toEqual(['delta', 'done', 'meta']);
     const after = await messagesOf(conversation.id);
     expect(after.map((m) => [m.role, m.content])).toEqual([
       ['user', 'are you there?'],
@@ -358,7 +395,7 @@ describe('POST /conversations/:id/messages', () => {
     const { accessToken } = await signup(app);
     const conversation = await newConversation(app, accessToken);
     const { events, types } = await send(app, accessToken, conversation.id, { text: 'hi' });
-    expect(types).toEqual(['delta', 'delta', 'delta', 'meta', 'done']);
+    expect(types).toEqual(['delta', 'delta', 'delta', 'done', 'meta']);
     expect(dataOf(events, 'meta')).toEqual({ mood: null, suggestedAction: 'none', title: null });
   });
 
@@ -369,7 +406,7 @@ describe('POST /conversations/:id/messages', () => {
     const conversation = await newConversation(app, accessToken);
     const { heartbeats, types } = await send(app, accessToken, conversation.id, { text: 'hi' });
     expect(heartbeats).toBeGreaterThan(0);
-    expect(types).toEqual(['delta', 'delta', 'meta', 'done']);
+    expect(types).toEqual(['delta', 'delta', 'done', 'meta']);
   });
 
   it('triggers the summary at message 10, in the background, without blocking done', async () => {
@@ -396,7 +433,7 @@ describe('POST /conversations/:id/messages', () => {
 
     // Messages 9 and 10: the stream finishes while the summary is still waiting on the gate.
     const tenth = await send(app, accessToken, conversation.id, { text: 'message 4' });
-    expect(tenth.types.at(-1)).toBe('done');
+    expect(tenth.types.slice(-2)).toEqual(['done', 'meta']);
     expect(tasks.size).toBe(1);
     // The summary call is in flight (held at the gate) while the stream is already finished.
     await vi.waitFor(() => expect(ai.jsonCalls('summary')).toHaveLength(1));
@@ -600,7 +637,7 @@ describe('POST /conversations/:id/messages', () => {
 
     const { types } = await send(app, accessToken, conversation.id, { text: 'quiet evening' });
     vi.restoreAllMocks();
-    expect(types).toEqual(['delta', 'delta', 'delta', 'meta', 'done']);
+    expect(types).toEqual(['delta', 'delta', 'delta', 'done', 'meta']);
     expect((await messagesOf(conversation.id)).map((m) => m.role)).toEqual(['user', 'assistant']);
     const failure = lines.find((line) => line.includes('saving reply labels failed'));
     expect(failure).toContain('08006');
@@ -694,10 +731,27 @@ describe('conversation routes', () => {
 
     const response = await app.inject({ method: 'GET', url: '/conversations', headers: bearer(accessToken) });
     const body = listConversationsResponseSchema.parse(response.json());
-    expect(body.items.map((i) => i.id)).toEqual([older.id, empty.id]);
+    // The empty conversation (nothing sent yet) is not listed.
+    expect(body.items.map((i) => i.id)).toEqual([older.id]);
     expect(body.items[0]).toMatchObject({ title: 'Exam night nerves', preview: DEFAULT_REPLY.join('') });
-    expect(body.items[1]).toMatchObject({ title: null, preview: null });
     expect(body.nextCursor).toBeNull();
+    expect(empty.id).not.toBe(older.id);
+  });
+
+  it('a conversation with zero messages never shows in the list, then appears once a message is sent', async () => {
+    const app = ctx.app({ ai: fakeAi().client });
+    const { accessToken } = await signup(app);
+    const fresh = await newConversation(app, accessToken);
+    const list = () => app.inject({ method: 'GET', url: '/conversations', headers: bearer(accessToken) });
+    expect(listConversationsResponseSchema.parse((await list()).json()).items).toEqual([]);
+
+    await send(app, accessToken, fresh.id, { text: 'hello' });
+    expect(listConversationsResponseSchema.parse((await list()).json()).items.map((i) => i.id)).toEqual([fresh.id]);
+
+    // An empty one can still be opened and deleted.
+    const empty = await newConversation(app, accessToken);
+    const removed = await app.inject({ method: 'DELETE', url: `/conversations/${empty.id}`, headers: bearer(accessToken) });
+    expect(removed.statusCode).toBe(204);
   });
 
   it('conversation pagination cursors return each item once', async () => {
@@ -709,7 +763,7 @@ describe('conversation routes', () => {
     for (let i = 0; i < 7; i += 1) {
       const [row] = await ctx.db
         .insert(conversations)
-        .values({ userId: user.id, lastMessageAt: i < 2 ? same : new Date(Date.UTC(2026, 10, 1, i)) })
+        .values({ userId: user.id, messageCount: 1, lastMessageAt: i < 2 ? same : new Date(Date.UTC(2026, 10, 1, i)) })
         .returning();
       ids.push(row!.id);
     }

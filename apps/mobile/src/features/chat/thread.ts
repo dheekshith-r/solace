@@ -11,13 +11,16 @@ export type ThreadItem = {
   suggestedAction?: SuggestedAction | null;
   helpline?: Helpline;
   error?: string;
+  /** A reply that streamed in on this screen: it shows fully opaque from its first word, also once saved. */
+  live?: boolean;
 };
 
 export type ThreadAction =
   | { type: 'load'; messages: Message[] }
   | { type: 'send'; key: string; text: string }
   | { type: 'delta'; text: string }
-  | { type: 'meta'; suggestedAction: SuggestedAction }
+  /** `meta` arrives after `done`: it carries the id of the reply it labels, so a newer reply is never hit. */
+  | { type: 'meta'; suggestedAction: SuggestedAction; messageId?: string }
   | { type: 'crisis'; helpline: Helpline; replace: boolean }
   | { type: 'done'; messageId: string }
   | { type: 'error'; message: string; userMessageId?: string }
@@ -65,7 +68,7 @@ export function threadReducer(items: ThreadItem[], action: ThreadAction): Thread
         const match = shown.find((s) => !used.has(s.key) && (s.id === m.id || (!s.id && s.role === m.role && s.text === m.content)));
         if (match) used.add(match.key);
         const helpline = crisisAt(i) || match?.helpline ? (match?.helpline ?? HELPLINE) : undefined;
-        saved.push({ key: match?.key ?? m.id, id: m.id, role: m.role, text: m.content, status: 'done', suggestedAction: m.suggestedAction, ...(helpline ? { helpline } : null) });
+        saved.push({ key: match?.key ?? m.id, id: m.id, role: m.role, text: m.content, status: 'done', suggestedAction: m.suggestedAction ?? match?.suggestedAction, ...(match?.live ? { live: true } : null), ...(helpline ? { helpline } : null) });
       });
       return live.length ? [...saved, ...live] : saved;
     }
@@ -73,12 +76,12 @@ export function threadReducer(items: ThreadItem[], action: ThreadAction): Thread
       return [
         ...items.filter((i) => i.status === 'done'),
         { key: action.key, role: 'user', text: action.text, status: 'sending' },
-        { key: REPLY_KEY, role: 'assistant', text: '', status: 'streaming' },
+        { key: REPLY_KEY, role: 'assistant', text: '', status: 'streaming', live: true },
       ];
     case 'delta':
       return items.map((i) => (i.key === REPLY_KEY ? { ...i, text: i.text + action.text } : i));
     case 'meta':
-      return items.map((i) => (i.key === REPLY_KEY ? { ...i, suggestedAction: action.suggestedAction } : i));
+      return items.map((i) => ((action.messageId ? i.id === action.messageId : i.key === REPLY_KEY) ? { ...i, suggestedAction: action.suggestedAction } : i));
     case 'crisis':
       // The model's safety filter stopped a reply mid-stream: the caring reply replaces what was shown.
       return items.map((i) => (i.key === REPLY_KEY ? { ...i, helpline: action.helpline, text: action.replace ? '' : i.text } : i));
@@ -95,7 +98,7 @@ export function threadReducer(items: ThreadItem[], action: ThreadAction): Thread
     case 'retry':
       return [
         ...items.filter((i) => i.key !== REPLY_KEY).map((i) => (i.status === 'error' ? { ...i, status: 'sending' as const, error: undefined } : i)),
-        { key: REPLY_KEY, role: 'assistant', text: '', status: 'streaming' },
+        { key: REPLY_KEY, role: 'assistant', text: '', status: 'streaming', live: true },
       ];
   }
 }

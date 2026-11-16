@@ -8,7 +8,7 @@ import {
   listMessagesResponseSchema,
   type Message,
 } from '@solace/shared';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import type { Database } from '../db/client';
@@ -111,6 +111,8 @@ export function registerConversationRoutes(scope: FastifyInstance, { db }: { db:
         .where(
           and(
             eq(conversations.userId, userId),
+            // An empty conversation (opened on the phone, nothing sent yet) never shows in the list.
+            gt(conversations.messageCount, 0),
             cursor
               ? sql`(${conversations.lastMessageAt}, ${conversations.id}) < (
                   select c2.last_message_at, c2.id from conversations c2 where c2.id = ${cursor}

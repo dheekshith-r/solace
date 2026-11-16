@@ -51,6 +51,28 @@ describe('conversation thread', () => {
     expect(done[0]?.status).toBe('done');
   });
 
+  it('meta after done labels the reply it belongs to, not a newer one', () => {
+    const streamed = threadReducer(sent, { type: 'delta', text: 'Slow down.' });
+    const done = threadReducer(streamed, { type: 'done', messageId: 'a1' });
+    // The composer is free after done: a second message starts a new live reply before the old meta lands.
+    const second = threadReducer(done, { type: 'send', key: 'l2', text: 'ok' });
+    const labelled = threadReducer(second, { type: 'meta', suggestedAction: 'breathe', messageId: 'a1' });
+    expect(labelled.find((i) => i.id === 'a1')?.suggestedAction).toBe('breathe');
+    expect(labelled.find((i) => i.key === 'reply')?.suggestedAction).toBeUndefined();
+  });
+
+  it('a refetch that lands before the labels keeps the suggestion that already arrived', () => {
+    const streamed = threadReducer(sent, { type: 'delta', text: 'Slow down.' });
+    const done = threadReducer(streamed, { type: 'done', messageId: 'a1' });
+    const labelled = threadReducer(done, { type: 'meta', suggestedAction: 'breathe', messageId: 'a1' });
+    const saved: Message[] = [
+      { id: 'u1', role: 'user', content: "I can't sleep", mood: null, suggestedAction: null, flaggedCrisis: false, createdAt: '2026-11-06T10:00:00Z' },
+      { id: 'a1', role: 'assistant', content: 'Slow down.', mood: null, suggestedAction: null, flaggedCrisis: false, createdAt: '2026-11-06T10:00:01Z' },
+    ];
+    const reloaded = threadReducer(labelled, { type: 'load', messages: saved });
+    expect(reloaded.find((i) => i.id === 'a1')?.suggestedAction).toBe('breathe');
+  });
+
   it('replaces streamed text when a reply is stopped for safety', () => {
     const partial = threadReducer(sent, { type: 'delta', text: 'Partial' });
     const crisis = threadReducer(partial, { type: 'crisis', helpline, replace: true });

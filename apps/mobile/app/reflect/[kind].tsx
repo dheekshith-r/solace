@@ -1,5 +1,6 @@
 // One Reflect check-in (spec 8.8): Sola asks four questions, one at a time, over the sky. Leaving at any
 // point saves nothing. The result names a kind band and offers three moves; support shows when needed.
+import { FALLBACK_MOVES, type Move } from '@solace/shared';
 import type { Href } from 'expo-router';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
@@ -16,8 +17,6 @@ import { haptics } from '../../src/theme/haptics';
 import { kit, screenPadding, spacing, touchTarget } from '../../src/theme/tokens';
 import { ROOT_ID } from '../../src/components/testId';
 
-type Move = { text: string; action: 'breathe' | 'chat' | 'checkin' | 'affirmation' | 'reflect' };
-
 const MOVE_ROUTES: Record<Move['action'], { href: Href; icon: typeof Wind }> = {
   breathe: { href: '/breathe', icon: Wind },
   chat: { href: '/sola/new', icon: MessageCircle },
@@ -25,13 +24,6 @@ const MOVE_ROUTES: Record<Move['action'], { href: Href; icon: typeof Wind }> = {
   affirmation: { href: '/today', icon: Sparkles },
   reflect: { href: '/reflect', icon: Sparkles },
 };
-
-/** Used when the API can't be reached: the result still helps, and nothing is lost. */
-const FALLBACK_MOVES: Move[] = [
-  { text: 'Take two minutes of slow breathing', action: 'breathe' },
-  { text: 'Tell Sola what has been weighing on you', action: 'chat' },
-  { text: 'Note how you are arriving today', action: 'checkin' },
-];
 
 function parseMoves(value: unknown): Move[] | null {
   const moves = (value as { moves?: unknown } | null)?.moves;
@@ -47,8 +39,8 @@ function Checkin({ kind }: { kind: ReflectKind }) {
   const set = CHECKINS[kind];
   const [step, setStep] = useState(-1); // -1: the opening line; 0–3: questions; 4: result.
   const [answers, setAnswers] = useState<number[]>([]);
-  const [moves, setMoves] = useState<Move[] | null>(null);
-  const [saving, setSaving] = useState(false);
+  // The handwritten moves of the band show at once; Sola's own moves replace them when they arrive.
+  const [aiMoves, setAiMoves] = useState<Move[] | null>(null);
 
   const answer = async (value: number) => {
     haptics.selection();
@@ -58,21 +50,20 @@ function Checkin({ kind }: { kind: ReflectKind }) {
       setStep(step + 1);
       return;
     }
-    setSaving(true);
     setStep(set.questions.length);
     try {
-      const result = await authed<unknown>(`/assessments`, { method: 'POST', body: { kind, answers: next } });
-      setMoves(parseMoves(result) ?? FALLBACK_MOVES);
+      // The model may need a few seconds: longer than the default, so its moves can land.
+      const result = await authed<unknown>(`/assessments`, { method: 'POST', body: { kind, answers: next }, timeoutMs: 8000 });
+      setAiMoves(parseMoves(result));
     } catch {
-      setMoves(FALLBACK_MOVES);
-    } finally {
-      setSaving(false);
+      // Offline or slow: the handwritten moves already on screen stay.
     }
   };
 
   const done = step >= set.questions.length;
   const band = bandOf(scoreOf(answers));
   const support = done && needsSupport(kind, answers);
+  const moves = aiMoves ?? FALLBACK_MOVES[band];
 
   return (
     <View style={[styles.flex, { paddingTop: insets.top + spacing.md }]} testID={ROOT_ID} collapsable={false}>
@@ -134,15 +125,9 @@ function Checkin({ kind }: { kind: ReflectKind }) {
               <Text variant="footnoteStrong" tone="muted">
                 A FEW GENTLE MOVES
               </Text>
-              {saving || !moves ? (
-                <Text variant="callout" tone="muted">
-                  Sola is thinking about what might help…
-                </Text>
-              ) : (
-                moves.map((m) => (
-                  <Button key={m.text} label={m.text} icon={MOVE_ROUTES[m.action].icon} variant="secondary" onPress={() => router.push(MOVE_ROUTES[m.action].href)} wide />
-                ))
-              )}
+              {moves.map((m) => (
+                <Button key={m.text} label={m.text} icon={MOVE_ROUTES[m.action].icon} variant="secondary" onPress={() => router.push(MOVE_ROUTES[m.action].href)} wide />
+              ))}
             </Card>
             <Text variant="footnote" tone="muted" center>
               This is a friendly check-in, not a diagnosis. Not a substitute for professional help.

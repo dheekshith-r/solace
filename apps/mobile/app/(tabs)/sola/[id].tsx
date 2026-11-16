@@ -14,6 +14,7 @@ import { Button, Card, ChatBubble, Chip, Composer, Header, HelplineCard, Skeleto
 import { createConversation, deleteConversation, messagesKey, sendMessage, useMessages, type StreamHandlers } from '../../../src/features/chat/data';
 import { threadReducer, type ThreadItem } from '../../../src/features/chat/thread';
 import { SolaFigure } from '../../../src/features/sola/Sola';
+import { fetchHealth } from '../../../src/lib/api';
 import { queryClient } from '../../../src/lib/queryClient';
 import { haptics } from '../../../src/theme/haptics';
 import { kit, screenPadding, spacing } from '../../../src/theme/tokens';
@@ -76,27 +77,83 @@ function Conversation() {
     if (messages.data) dispatch({ type: 'load', messages: messages.data.items });
   }, [messages.data]);
   useEffect(() => () => abort.current?.(), []);
+  // Wake the API while the user types the first message.
+  useEffect(() => {
+    void fetchHealth().catch(() => undefined);
+  }, []);
+  // A new chat's conversation is created as the screen opens, in parallel with the user typing, so sending
+  // never waits on it. Left without sending, the empty conversation is deleted (best effort).
+  const created = useRef<Promise<string> | null>(null);
+  const used = useRef(false);
+  useEffect(() => {
+    if (params.id !== 'new') return;
+    const mine = createConversation();
+    created.current = mine;
+    mine.catch(() => undefined);
+    return () => {
+      created.current = null;
+      if (!used.current) void mine.then((made) => deleteConversation(made)).catch(() => undefined);
+    };
+  }, [params.id]);
+  // Deltas arrive faster than frames: collect them and flush once per animation frame.
+  const pendingText = useRef('');
+  const frame = useRef<number | null>(null);
+  const flush = useCallback(() => {
+    if (frame.current !== null) {
+      cancelAnimationFrame(frame.current);
+      frame.current = null;
+    }
+    if (!pendingText.current) return;
+    const text = pendingText.current;
+    pendingText.current = '';
+    dispatch({ type: 'delta', text });
+  }, []);
+  useEffect(
+    () => () => {
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
+    },
+    [],
+  );
 
   const handlers = useCallback(
-    (conversationId: string): StreamHandlers => ({
-      onDelta: (text) => dispatch({ type: 'delta', text }),
-      onMeta: (meta) => dispatch({ type: 'meta', suggestedAction: meta.suggestedAction }),
-      onCrisis: (helpline, replace) => dispatch({ type: 'crisis', helpline, replace }),
-      onDone: (messageId) => {
-        dispatch({ type: 'done', messageId });
-        setBusy(false);
-        void queryClient.invalidateQueries({ queryKey: messagesKey(conversationId) });
-      },
-      onError: async (message) => {
-        // The user message is already saved. Find its id so "Try again" answers it without saving it twice.
-        await queryClient.invalidateQueries({ queryKey: messagesKey(conversationId) });
-        const saved = queryClient.getQueryData<{ items: { id: string; role: string }[] }>(messagesKey(conversationId));
-        const lastUser = [...(saved?.items ?? [])].reverse().find((m) => m.role === 'user');
-        dispatch({ type: 'error', message, userMessageId: lastUser?.id });
-        setBusy(false);
-      },
-    }),
-    [],
+    (conversationId: string): StreamHandlers => {
+      // `meta` comes after `done` (the composer is already free): label the reply that was just saved.
+      let savedId: string | undefined;
+      return {
+        onDelta: (text) => {
+          pendingText.current += text;
+          frame.current ??= requestAnimationFrame(() => {
+            frame.current = null;
+            flush();
+          });
+        },
+        onMeta: (meta) => {
+          flush();
+          dispatch({ type: 'meta', suggestedAction: meta.suggestedAction, ...(savedId ? { messageId: savedId } : null) });
+        },
+        onCrisis: (helpline, replace) => {
+          flush();
+          dispatch({ type: 'crisis', helpline, replace });
+        },
+        onDone: (messageId) => {
+          flush();
+          savedId = messageId;
+          dispatch({ type: 'done', messageId });
+          setBusy(false);
+          void queryClient.invalidateQueries({ queryKey: messagesKey(conversationId) });
+        },
+        onError: async (message) => {
+          flush();
+          // The user message is already saved. Find its id so "Try again" answers it without saving it twice.
+          await queryClient.invalidateQueries({ queryKey: messagesKey(conversationId) });
+          const saved = queryClient.getQueryData<{ items: { id: string; role: string }[] }>(messagesKey(conversationId));
+          const lastUser = [...(saved?.items ?? [])].reverse().find((m) => m.role === 'user');
+          dispatch({ type: 'error', message, userMessageId: lastUser?.id });
+          setBusy(false);
+        },
+      };
+    },
+    [flush],
   );
 
   const send = async (text: string) => {
@@ -104,15 +161,18 @@ function Conversation() {
     setBusy(true);
     sent.current += 1;
     dispatch({ type: 'send', key: `local-${sent.current}`, text });
+    requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: true }));
     let conversationId = id;
     try {
       if (!conversationId) {
-        conversationId = await createConversation();
+        used.current = true;
+        conversationId = await (created.current ?? createConversation());
         setId(conversationId);
         router.setParams({ id: conversationId });
       }
       abort.current = sendMessage(conversationId, { text }, handlers(conversationId));
     } catch {
+      created.current = null; // A failed pre-create is not reused: the next send makes a new conversation.
       dispatch({ type: 'error', message: "Couldn't reach Solace. Check your connection and try again." });
       setBusy(false);
     }
@@ -151,7 +211,7 @@ function Conversation() {
           ref={scroll}
           style={styles.flex}
           contentContainerStyle={[styles.thread, { paddingTop: insets.top + kit.headerBar + spacing.md }]}
-          onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}
+          onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: !busy })}
           keyboardShouldPersistTaps="handled"
           onScroll={(e) => scrollY.set(e.nativeEvent.contentOffset.y)}
           scrollEventThrottle={16}
@@ -178,7 +238,11 @@ function Conversation() {
               <TypingBubble key={item.key} />
             ) : (
               <View key={item.key} style={styles.item}>
-                {item.text ? <ChatBubble role={item.role}>{item.text}</ChatBubble> : null}
+                {item.text ? (
+                  <ChatBubble role={item.role} instant={item.live}>
+                    {item.text}
+                  </ChatBubble>
+                ) : null}
                 {item.role === 'assistant' && item.status === 'done' && !item.helpline ? <Suggestion action={item.suggestedAction} /> : null}
                 {/* On the reply it belongs to, for good: rebuilt from the server's crisis flag after any refetch. */}
                 {item.helpline ? (
