@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Jugnu character sheet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@500;700;800&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #2B2440; --ink-2: #3A3157; --glow: #FFC93C; --glow-core: #FFF0A6; --wing: #DCE6FF; --cheek: #FF8E9E; --paper: #FBF7EE; --bg: #F6EFE2; }
+  body { margin: 0; background: var(--bg); font-family: 'Gabarito', system-ui, sans-serif; color: var(--ink); }
+  .sheet { width: 1200px; padding: 48px; box-sizing: border-box; }
+  h1 { margin: 0 0 6px; font-size: 44px; font-weight: 800; letter-spacing: -0.02em; }
+  p.lead { margin: 0 0 32px; font-size: 18px; color: #6A5F7E; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  figure { margin: 0; background: #FFFDF8; border-radius: 28px; padding: 18px 18px 14px; box-shadow: 0 1px 0 rgba(43,36,64,0.06), 0 12px 28px rgba(43,36,64,0.08); }
+  figure svg { display: block; width: 100%; height: auto; }
+  figcaption { margin-top: 6px; font-size: 18px; font-weight: 700; }
+  figcaption span { display: block; font-size: 14px; font-weight: 500; color: #6A5F7E; }
+  .wide { grid-column: span 3; display: grid; grid-template-columns: 1.4fr 1fr; gap: 24px; align-items: center; }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <h1>Jugnu</h1>
+  <p class="lead">A firefly who listens. Six poses, one shape language: a round head, a lantern belly, curled antennae, small hands.</p>
+
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <radialGradient id="halo" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#FFD866" stop-opacity="0.55"/><stop offset="60%" stop-color="#FFD866" stop-opacity="0.16"/><stop offset="100%" stop-color="#FFD866" stop-opacity="0"/></radialGradient>
+      <radialGradient id="belly" cx="46%" cy="38%" r="70%"><stop offset="0%" stop-color="#FFF6C4"/><stop offset="45%" stop-color="#FFDB5E"/><stop offset="100%" stop-color="#F5A623"/></radialGradient>
+      <linearGradient id="head" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#43396A"/><stop offset="100%" stop-color="#2B2440"/></linearGradient>
+      <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="2" seed="7" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.10 0" result="g"/><feComposite in="g" in2="SourceGraphic" operator="in"/><feBlend in="SourceGraphic" mode="multiply"/></filter>
+
+      <g id="wings">
+        <path d="M84 104 C52 86 34 96 36 114 C38 132 62 132 88 116 Z" fill="#E4ECFF" opacity="0.92"/>
+        <path d="M116 104 C148 86 166 96 164 114 C162 132 138 132 112 116 Z" fill="#E4ECFF" opacity="0.92"/>
+        <path d="M86 116 C64 118 52 132 60 142 C70 152 86 140 94 124 Z" fill="#D2DDFB" opacity="0.9"/>
+        <path d="M114 116 C136 118 148 132 140 142 C130 152 114 140 106 124 Z" fill="#D2DDFB" opacity="0.9"/>
+      </g>
+      <g id="belly-g">
+        <circle cx="100" cy="146" r="66" fill="url(#halo)"/>
+        <path d="M100 112 C126 112 136 134 134 152 C132 172 116 184 100 184 C84 184 68 172 66 152 C64 134 74 112 100 112 Z" fill="url(#belly)"/>
+        <path d="M78 140 C90 146 110 146 122 140" stroke="#E89A1C" stroke-width="2.4" fill="none" stroke-linecap="round" opacity="0.55"/>
+        <path d="M76 158 C90 164 110 164 124 158" stroke="#E89A1C" stroke-width="2.4" fill="none" stroke-linecap="round" opacity="0.45"/>
+        <ellipse cx="90" cy="128" rx="9" ry="5" fill="#FFFBE6" opacity="0.8" transform="rotate(-18 90 128)"/>
+      </g>
+      <g id="head-g">
+        <path d="M100 42 C126 42 142 58 142 80 C142 102 124 116 100 116 C76 116 58 102 58 80 C58 58 74 42 100 42 Z" fill="url(#head)"/>
+        <ellipse cx="84" cy="56" rx="12" ry="6" fill="#5B4F8A" opacity="0.55" transform="rotate(-24 84 56)"/>
+      </g>
+      <g id="antennae">
+        <path d="M90 46 C86 30 80 22 70 20" stroke="#2B2440" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+        <path d="M110 46 C114 30 120 22 130 20" stroke="#2B2440" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+        <circle cx="68" cy="20" r="6" fill="#FFC93C"/><circle cx="132" cy="20" r="6" fill="#FFC93C"/>
+      </g>
+      <g id="cheeks"><ellipse cx="74" cy="92" rx="8" ry="5" fill="#FF8E9E" opacity="0.65"/><ellipse cx="126" cy="92" rx="8" ry="5" fill="#FF8E9E" opacity="0.65"/></g>
+      <g id="eyes-open">
+        <ellipse cx="86" cy="80" rx="10" ry="12" fill="#FFFFFF"/><ellipse cx="114" cy="80" rx="10" ry="12" fill="#FFFFFF"/>
+        <circle cx="88" cy="83" r="6.4" fill="#1C1730"/><circle cx="112" cy="83" r="6.4" fill="#1C1730"/>
+        <circle cx="90.5" cy="80" r="2.2" fill="#FFFFFF"/><circle cx="114.5" cy="80" r="2.2" fill="#FFFFFF"/>
+      </g>
+      <g id="eyes-happy"><path d="M77 84 C81 75 91 75 95 84" stroke="#FFFFFF" stroke-width="4.5" fill="none" stroke-linecap="round"/><path d="M105 84 C109 75 119 75 123 84" stroke="#FFFFFF" stroke-width="4.5" fill="none" stroke-linecap="round"/></g>
+      <g id="eyes-sleepy"><path d="M77 82 C81 88 91 88 95 82" stroke="#FFFFFF" stroke-width="4.5" fill="none" stroke-linecap="round"/><path d="M105 82 C109 88 119 88 123 82" stroke="#FFFFFF" stroke-width="4.5" fill="none" stroke-linecap="round"/></g>
+    </defs>
+  </svg>
+
+  <div class="grid">
+    <figure>
+      <svg viewBox="0 0 200 200" role="img" aria-label="Jugnu waving hello">
+        <g filter="url(#grain)">
+          <use href="#wings"/><use href="#belly-g"/>
+          <path d="M64 112 C52 104 46 90 50 76" stroke="#2B2440" stroke-width="7" fill="none" stroke-linecap="round"/>
+          <circle cx="50" cy="72" r="6.5" fill="#2B2440"/>
+          <path d="M136 116 C144 120 148 128 146 136" stroke="#2B2440" stroke-width="7" fill="none" stroke-linecap="round"/>
+          <use href="#head-g"/><use href="#antennae"/><use href="#eyes-open"/><use href="#cheeks"/>
+          <path d="M92 98 C96 104 104 104 108 98" stroke="#FFFFFF" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+          <path d="M36 66 l-6 -4 M38 58 l-5 -7 M46 54 l-1 -8" stroke="#FFC93C" stroke-width="3" stroke-linecap="round"/>
+        </g>
+      </svg>
+      <figcaption>Hello<span>Onboarding, first open</span></figcaption>
+    </figure>
+
+    <figure>
+      <svg viewBox="0 0 200 200" role="img" aria-label="Jugnu listening, head tilted, hands together">
+        <g filter="url(#grain)">
+          <use href="#wings"/><use href="#belly-g"/>
+          <path d="M66 118 C78 128 90 130 98 126" stroke="#2B2440" stroke-width="7" fill="none" stroke-linecap="round"/>
+          <path d="M134 118 C122 128 110 130 102 126" stroke="#2B2440" stroke-width="7" fill="none" stroke-linecap="round"/>
+          <g transform="rotate(-10 100 80)"><use href="#head-g"/><use href="#antennae"/>
+            <ellipse cx="86" cy="80" rx="10" ry="12" fill="#FFFFFF"/><ellipse cx="114" cy="80" rx="10" ry="12" fill="#FFFFFF"/>
+            <circle cx="86" cy="84" r="6.4" fill="#1C1730"/><circle cx="110" cy="84" r="6.4" fill="#1C1730"/>
+            <circle cx="88.5" cy="81" r="2.2" fill="#FFFFFF"/><circle cx="112.5" cy="81" r="2.2" fill="#FFFFFF"/>
+            <use href="#cheeks"/>
+            <path d="M95 100 C98 102 102 102 105 100" stroke="#FFFFFF" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+          </g>
+        </g>
+      </svg>
+      <figcaption>Listening<span>While you write a fold</span></figcaption>
+    </figure>
+
+    <figure>
+      <svg viewBox="0 0 200 200" role="img" aria-label="Jugnu thinking, glow dimmed, eyes looking up">
+        <g filter="url(#grain)">
+          <use href="#wings"/>
+          <circle cx="100" cy="146" r="56" fill="url(#halo)" opacity="0.5"/>
+          <path d="M100 112 C126 112 136 134 134 152 C132 172 116 184 100 184 C84 184 68 172 66 152 C64 134 74 112 100 112 Z" fill="#F2C35A"/>
+          <path d="M136 112 C146 104 148 92 140 86" stroke="#2B2440" stroke-width="7" fill="none" stroke-linecap="round"/>
+          <path d="M64 120 C58 130 60 140 66 146" stroke="#2B2440" stroke-width="7" fill="none" stroke-linecap="round"/>
+          <use href="#head-g"/><use href="#antennae"/>
+          <ellipse cx="86" cy="80" rx="10" ry="12" fill="#FFFFFF"/><ellipse cx="114" cy="80" rx="10" ry="12" fill="#FFFFFF"/>
+          <circle cx="90" cy="75" r="6.2" fill="#1C1730"/><circle cx="118" cy="75" r="6.2" fill="#1C1730"/>
+          <circle cx="92" cy="72.5" r="2" fill="#FFFFFF"/><circle cx="120" cy="72.5" r="2" fill="#FFFFFF"/>
+          <use href="#cheeks"/>
+          <path d="M94 100 L106 99" stroke="#FFFFFF" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+          <circle cx="156" cy="52" r="4" fill="#C9BFE0"/><circle cx="166" cy="40" r="6" fill="#C9BFE0"/><circle cx="178" cy="24" r="8" fill="#C9BFE0"/>
+        </g>
+      </svg>
+      <figcaption>Thinking<span>Writing the next question</span></figcaption>
+    </figure>
+
+    <figure>
+      <svg viewBox="0 0 200 200" role="img" aria-label="Jugnu holding a small folded paper boat">
+        <g filter="url(#grain)">
+          <use href="#wings"/><use href="#belly-g"/>
+          <g transform="translate(58 112) scale(0.34)">
+            <path d="M130 20 L98 96 L130 96 Z" fill="#FFFDF7"/><path d="M130 20 L130 96 L162 96 Z" fill="#E9E2D2"/>
+            <path d="M14 78 L130 96 L130 142 L54 142 Z" fill="#F7F1E4"/><path d="M130 96 L246 78 L206 142 L130 142 Z" fill="#DDD5C3"/>
+          </g>
+          <path d="M66 120 C70 136 76 142 82 146" stroke="#2B2440" stroke-width="7" fill="none" stroke-linecap="round"/>
+          <path d="M134 120 C130 136 124 142 118 146" stroke="#2B2440" stroke-width="7" fill="none" stroke-linecap="round"/>
+          <use href="#head-g"/><use href="#antennae"/>
+          <ellipse cx="86" cy="82" rx="10" ry="12" fill="#FFFFFF"/><ellipse cx="114" cy="82" rx="10" ry="12" fill="#FFFFFF"/>
+          <circle cx="87" cy="88" r="6.2" fill="#1C1730"/><circle cx="113" cy="88" r="6.2" fill="#1C1730"/>
+          <circle cx="89" cy="85" r="2" fill="#FFFFFF"/><circle cx="115" cy="85" r="2" fill="#FFFFFF"/>
+          <use href="#cheeks"/>
+          <path d="M94 101 C97 104 103 104 106 101" stroke="#FFFFFF" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+        </g>
+      </svg>
+      <figcaption>Folding<span>Hands you the boat</span></figcaption>
+    </figure>
+
+    <figure>
+      <svg viewBox="0 0 200 200" role="img" aria-label="Jugnu cheering with both arms up, glowing bright">
+        <g filter="url(#grain)">
+          <circle cx="100" cy="146" r="86" fill="url(#halo)"/>
+          <use href="#wings"/><use href="#belly-g"/>
+          <path d="M64 110 C50 96 46 80 52 64" stroke="#2B2440" stroke-width="7" fill="none" stroke-linecap="round"/>
+          <path d="M136 110 C150 96 154 80 148 64" stroke="#2B2440" stroke-width="7" fill="none" stroke-linecap="round"/>
+          <circle cx="52" cy="60" r="6.5" fill="#2B2440"/><circle cx="148" cy="60" r="6.5" fill="#2B2440"/>
+          <use href="#head-g"/><use href="#antennae"/><use href="#eyes-happy"/><use href="#cheeks"/>
+          <path d="M88 96 C92 108 108 108 112 96 Z" fill="#FFFFFF"/>
+          <path d="M30 40 l4 10 l10 4 l-10 4 l-4 10 l-4 -10 l-10 -4 l10 -4 Z" fill="#FFC93C"/>
+          <path d="M166 34 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3 l7 -3 Z" fill="#FFC93C"/>
+        </g>
+      </svg>
+      <figcaption>Cheering<span>Your boat floated</span></figcaption>
+    </figure>
+
+    <figure>
+      <svg viewBox="0 0 200 200" role="img" aria-label="Jugnu asleep, curled, glow low">
+        <g filter="url(#grain)">
+          <circle cx="100" cy="150" r="50" fill="url(#halo)" opacity="0.45"/>
+          <g transform="rotate(12 100 130)"><use href="#wings"/>
+            <path d="M100 112 C126 112 136 134 134 152 C132 172 116 184 100 184 C84 184 68 172 66 152 C64 134 74 112 100 112 Z" fill="#E8B54E"/>
+            <use href="#head-g"/><use href="#antennae"/><use href="#eyes-sleepy"/><use href="#cheeks"/>
+            <path d="M96 100 C98 102 102 102 104 100" stroke="#FFFFFF" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+            <path d="M70 124 C80 136 92 140 100 138" stroke="#2B2440" stroke-width="7" fill="none" stroke-linecap="round"/>
+          </g>
+          <text x="140" y="56" font-family="Gabarito" font-weight="800" font-size="26" fill="#9C90BF">z</text>
+          <text x="158" y="36" font-family="Gabarito" font-weight="800" font-size="18" fill="#B8AED6">z</text>
+        </g>
+      </svg>
+      <figcaption>Sleepy<span>After 1 am, or "Not tonight"</span></figcaption>
+    </figure>
+
+    <div class="wide">
+      <figure>
+        <svg viewBox="0 0 520 300" role="img" aria-label="A paper boat folded from a ruled page, lit from the left">
+          <defs>
+            <pattern id="rule" width="520" height="14" patternUnits="userSpaceOnUse"><line x1="0" y1="13.5" x2="520" y2="13.5" stroke="#9FB6E4" stroke-width="1.1" opacity="0.7"/></pattern>
+            <linearGradient id="hullShade" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity="0.08"/></linearGradient>
+          </defs>
+          <ellipse cx="262" cy="268" rx="190" ry="14" fill="#2B2440" opacity="0.12"/>
+          <g filter="url(#grain)">
+            <path d="M262 36 L203 186 L262 188 Z" fill="#FFFDF7"/>
+            <path d="M262 36 L262 188 L323 185 Z" fill="#ECE5D5"/>
+            <path d="M262 36 L203 186 L262 188 Z" fill="url(#rule)"/>
+            <path d="M262 36 L262 188 L323 185 Z" fill="url(#rule)" opacity="0.6"/>
+            <path d="M30 150 L203 186 L262 188 L262 252 L108 250 Z" fill="#F6F0E2"/>
+            <path d="M262 188 L323 185 L496 148 L418 249 L262 252 Z" fill="#DFD7C4"/>
+            <path d="M30 150 L203 186 L262 188 L262 252 L108 250 Z" fill="url(#rule)"/>
+            <path d="M262 188 L323 185 L496 148 L418 249 L262 252 Z" fill="url(#rule)" opacity="0.55"/>
+            <path d="M30 150 L108 250 L262 252 L262 188 Z" fill="url(#hullShade)"/>
+            <path d="M30 150 L203 186" stroke="#CFC5AE" stroke-width="1.6"/>
+            <path d="M323 185 L496 148" stroke="#B9AE95" stroke-width="1.6"/>
+            <path d="M262 188 L262 252" stroke="#B9AE95" stroke-width="1.4"/>
+            <path d="M262 36 L262 188" stroke="#D2C8B1" stroke-width="1.2"/>
+            <path d="M120 162 L118 250" stroke="#E07A72" stroke-width="2" opacity="0.8"/>
+            <text x="186" y="226" font-family="'Patrick Hand', cursive" font-size="22" fill="#2747A8" transform="rotate(-2 186 226)">afraid I'll blank on Thursday</text>
+          </g>
+        </svg>
+        <figcaption>The boat<span>Folded from your own page; your line stays on the hull</span></figcaption>
+      </figure>
+      <div>
+        <p style="font-size:22px;line-height:1.4;margin:0 0 12px;font-weight:700">Shape rules</p>
+        <p style="font-size:17px;line-height:1.55;margin:0;color:#6A5F7E">Round head, lantern belly that glows with Jugnu's mood, curled antennae with lit tips, two pairs of soft wings, short hands for gestures. No outlines; two tones per part; light grain on every shape. The glow is the emotion: bright when cheering, low when thinking, warm and dim when sleepy.</p>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
