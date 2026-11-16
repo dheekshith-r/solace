@@ -1,86 +1,125 @@
-# Solace: DEFINE (product flow step 3)
+# Solace: DEFINE (a new product, from scratch)
 
-Status: **approved by Ddk on 2026-11-16.** Unknown 1 (purpose and deadline of v2) is still open; until Ddk answers, v2 is treated as a polish of the existing scope, with no new large features. Written from `RESEARCH.md`, `SOLACE_BUILD_SPEC.md`, the hackathon brief and the v1 audit (`docs/design/AUDIT.md`). Gaps are marked UNKNOWN.
+Status: **draft, waiting for Ddk's approval** (2026-11-16).
+Replaces the v1-redesign DEFINE (archived in `docs/archive/`). Ddk asked for a new wellness app with its own idea, not a variation of v1. Kept from before: the hackathon brief, the market research (`RESEARCH.md`), and the tech stack.
+
+## The idea in one line
+
+**Solace is a monsoon-night ritual: you tell a firefly what is weighing on you, it helps you fold it into a paper boat with three gentle questions, and you float it away.**
+
+```mermaid
+flowchart LR
+  A["Check in<br/>How is the water tonight?"] --> B["Fold<br/>Jugnu asks up to 3 questions;<br/>each answer creases the paper"]
+  B --> C["Float<br/>drag the boat into the river;<br/>it drifts away"]
+  C --> D["One small step<br/>breathe, sleep, text a friend"]
+  B -.good moment.-> E["Keep<br/>the boat stays in your harbour"]
+  D --> F["The river<br/>tonight's boats, nights you showed up"]
+  E --> F
+```
 
 ## Customer
 
-A young adult in India (18 to 30), student or in a first job, on a mid-range Android phone. Often stressed or low; does not want to be seen asking for help.
-
-**Scene:** 11 pm, in a hostel room or at home after a long day. Cannot switch off. Phone in hand, about to scroll. Does not want "therapy" or a long form; wants to feel a little lighter before sleep.
+A young adult in India (18 to 30), student or in a first job, on a mid-range Android phone. Often stressed or low; afraid of being seen asking for help.
+**Scene:** 11:40 pm, two days before an exam or after a hard day at work. The same worry loops. Phone in hand, about to scroll for an hour.
 
 ## Pain
 
-- Today they scroll, or use nothing. A therapist costs INR 800 to 3,500 a session and carries stigma; many do not know where to go.
-- Meditation apps feel like homework or hit a paywall. AI chat apps feel hollow or generic, and some invent things.
-- Streak apps make a missed day feel like failure.
+- At night the worry loops and sleep does not come.
+- Telling a person feels exposing; therapy costs INR 800 to 3,500 a session and carries stigma.
+- Chat apps keep you talking, often with hollow replies. Journals feel like homework. Meditation content is passive and generic.
+- Streak apps make a missed night feel like failure.
 
 ## Outcome
 
-In under 2 minutes the user has named how they feel, got one small step that fits what they said, done it, and feels a little calmer.
-Number: the app's own before and after mood rating after a Breathe session. Target improvement rate: UNKNOWN until measured on real users (v1 has no user data).
+In about 2 minutes the loop gets quieter: the worry is named, shrunk to one line, set down, and one small step for tomorrow is chosen.
+Number: before and after a float, the user rates "How heavy does it feel?" (0 to 10). Target: a median drop of 2 points. This is a target to measure, not a claim (no user data yet).
 
 ## Mechanism
 
-1. **One tap on Today:** pick a mood face (and, new in v2, one feeling word).
-2. **Sola answers in the scene** with one grounded line about that tap and recent check-ins, plus one suggestion (Breathe, Reflect or Talk). The line never invents details and never quotes scores.
-3. **The activity happens in the same world** (Breathe by the lake, Reflect under the sky), then a quick after-mood.
-4. **Each check-in adds a star to your sky**, so history is a picture you fill, not a streak you lose.
-5. **Safety:** every typed word passes a server-side crisis check; crisis language opens a warm Tele-MANAS 14416 card. AI is disclosed at sign-up.
+1. **Check in.** "How is the water tonight?" Five water states, still to stormy, plus one optional feeling word. One tap.
+2. **Fold.** Jugnu, the firefly, asks up to 3 short questions, written by the AI from your own words: what happened, what you are afraid of, what is in your hands. Each answer creases the paper on screen. This is a conversation with an end, not a chat thread.
+3. **Float.** Your worry becomes one line on a paper boat. You drag it into the river with your thumb; the phone gives a soft haptic; the boat drifts out of sight. Jugnu offers one small step (breathe now, sleep, message a friend, or nothing).
+4. **Keep.** A good moment can be folded too. It does not float away: it stays in your harbour.
+5. **The river.** Home shows tonight's water, your floated boats downstream and your kept boats in the harbour. Nights without a boat are quiet water, not a broken streak.
+
+Also: **Breathe** with the swell (the boat rises and falls; 4 rounds). **Talk** to Jugnu freely when you want more than three folds; past talks live in the logbook. **Harbour** for short guides and "Get help now" (Tele-MANAS 14416, 112). **Reminders** in Jugnu's voice.
+**Safety:** any typed word passes the server-side crisis check. Crisis language stops the fold: no boat, no "let it go". A calm, plain screen shows Tele-MANAS 14416, 112, and "Keep talking with Jugnu".
 
 ## Difference (kill gate)
 
-Against the winners from step 2:
-
 | Winner | What it does | What only Solace does |
 |---|---|---|
-| Finch | Pet care with canned lines; cartoon scenes | Sola answers with a line about **what you just told it** (grounded AI), not canned text |
-| How We Feel | Fast word-grid check-in; no character, no AI | A character and a next step after the check-in, in the same tap |
-| Calm, Headspace | Content libraries, static photos, paywall | A **living scene of your real sky right now** (time of day, sun and moon on the real clock), free |
-| Wysa, Ash | Chat-first AI, therapy flavour, paywall (Wysa) | Tap-first; AI is optional depth, never a therapist; India crisis hand-off built in |
+| Finch | Daily care for a pet | Nothing to keep alive: no pet to feed, no guilt |
+| How We Feel | Log and name feelings | Turns the feeling into an act: fold it, let it go |
+| Calm, Headspace | Content libraries | Your own words are the content |
+| Wysa, Ash, ChatGPT | Open-ended chat | A conversation that ends: 3 folds, then a release |
+| Daylio, Rosebud | Journals that grow | What you float leaves your view (a private log you can delete keeps it) |
 
-**Difference in one line:** the only free companion where a warm character answers your own one-tap check-in with a grounded line, inside a living scene of your real sky, with India's helpline one tap away.
-**Kill gate:** passed, with one weakness: the difference depends on the scene and Sola reaching every screen. In v1 they stop at Today (audit problem 1). v2 must fix that, or the difference shrinks to "Today only".
+**Only-ours line:** the only companion that helps you let go instead of keeping you talking.
+**Kill gate:** passed.
 
 ## Proof
 
-- No user proof yet. No real users, quotes or retention data exist. UNKNOWN.
-- What exists (maker-side, not user proof): a working release APK (Nov 9); a demo video (Nov 9); two full phone runs on a real release build (Nov 7); Sola's replies checked by hand against 12 test messages.
-- Proof to collect in step 7: the 5-second stranger test, before and after mood data, 7-day return.
+Real evidence for the mechanism (not user proof):
+1. Students who wrote about their exam worries for about 10 minutes before an exam scored better; the most anxious gained most. Ramirez and Beilock, *Science* 331:211-213, January 2011. [UChicago news](https://news.uchicago.edu/story/writing-about-worries-eases-anxiety-and-improves-test-performance)
+2. People who physically threw away paper with their thoughts used those thoughts less; only imagining it had no effect. Briñol, Gascó, Petty and Horcajo, *Psychological Science* 24(1):41-47, 2013. [APS release](https://www.psychologicalscience.org/news/releases/bothered-by-negative-unwanted-thoughts-just-throw-them-away.html)
+3. Writing down an angry thought and then binning or shredding the paper brought anger back to baseline; keeping the paper did not. Kanaya and Kawai, *Scientific Reports*, April 2024. [Paper](https://www.nature.com/articles/s41598-024-57916-z.pdf)
+
+Limits: these are lab studies with students. Whether a **digital** release works like paper is untested (the 2024 team planned to test it). So the release must be a real physical gesture (drag plus haptic), and Solace must measure the before-and-after rating.
+User proof: none yet (UNKNOWN). Step 7 collects it.
+
+Cultural fit (inference, no statistic): paper boats in monsoon rain ("kaagaz ki kashti") and fireflies ("jugnu") are childhood memories across India.
 
 ## Pricing
 
-Free. Reason: it is a hackathon prototype, and billing traps are the top complaint in the market. Costs stay on free tiers (Gemini free tier, Render free, Supabase free).
-After the prototype: UNKNOWN (Ddk to decide). Research ceiling for an AI tier in India: at or below Wysa's INR 3,749 a year.
+Free. Reason: hackathon prototype, and billing traps are the top complaint in this market (`RESEARCH.md`).
 
 ## Alternatives and competitors
 
-Doing nothing or scrolling; Tele-MANAS app (Asmi chatbot); ChatGPT or Gemini directly; Finch; How We Feel; Daylio; Calm; Headspace; Wysa; Amaha.
+Scrolling; calling a friend; a paper diary; the Tele-MANAS app; ChatGPT or Gemini; Finch; How We Feel; Wysa; Amaha.
 
 ## The one main action
 
-**The mood tap on Today.** Everything else is reached from Sola's answer to it.
+**Float tonight's worry:** check in, fold, float.
 
-## Must keep from the hackathon brief
+## The hackathon brief, mapped
 
-Splash; onboarding with questions; sign up and log in; home with self-love level, XP, streak, "you showed up today" and quick start (talk, check-in, breathe, resources); AI companion with character, mood understanding, personalisation over time and chat history; AI wellness activities; notifications and reminders; resources (therapist-near-you optional); calm, uncluttered, not AI-generated look; React Native / Expo + Node.js + database; demo video and APK.
+| Brief item | In this product |
+|---|---|
+| Splash | A sheet of paper folds itself into a boat; a firefly lights it |
+| Onboarding with questions | 3 questions: what keeps you up, when nights get heavy, what usually helps |
+| Sign up / log in; Google or Apple optional | Email and password, plus Google sign-in |
+| Home: self-love level, XP, streak, "you showed up today", quick start | The river: "lighter" level from boats floated and kept, XP, nights you showed up (no streak loss), quick start: Fold, Check in, Breathe, Harbour |
+| AI companion with a character; natural talk; understands mood; personal over time; chat history | Jugnu (light and motion, no face); Talk mode; mood from the check-in and words; remembers what you kept (only with your consent); the logbook |
+| AI wellness activities | Jugnu's fold questions and the one small step |
+| Notifications and reminders | In Jugnu's voice, at the time you choose |
+| Resources, therapist near you (optional) | Harbour: short guides, Get help now; "near you" stays out (UNKNOWN data source) |
+| Calm, uncluttered, not AI-looking | One river, one firefly, one action per screen |
+| React Native / Expo, Node.js, database; demo video and APK | See stack below |
+
+## Stack
+
+Expo SDK (latest stable; React Native 0.88+, New Architecture, Hermes), TypeScript strict, expo-router, Reanimated and Skia for paper and water. Node.js API (Fastify) with Postgres, Gemini from the API only.
+Reused from v1 because they are proven and tested: email auth, the crisis pre-check, the AI client and streaming, and today's speed fixes. Everything the user sees is new.
 
 ## Risks
 
-1. AI says something wrong in a crisis (mitigation: server pre-check, fixed helpline card, no method details).
-2. Hollow or invented AI lines (mitigation: grounding rules, eval set; one invented detail was found on Nov 7).
-3. Slow first reply: Render free sleeps after 15 minutes; Gemini free-tier quota and 503s.
-4. Memory on low-RAM phones: Today uses about 366 MB (target 350 MB).
-5. Legal: must stay "wellness and self-care", not therapy. DPDP duties from 13 May 2027.
-6. The hackathon deadline (Nov 10, 12 pm IST) has passed.
+1. "Let it go" can feel like dismissing a real problem. Mitigation: the third fold asks what is in your hands; crisis language never becomes a boat.
+2. The AI asks an intrusive or invented question. Mitigation: grounding rules and an eval set before the demo.
+3. A digital release may not work like paper (see Proof). Mitigation: physical gesture, haptic, and measuring.
+4. The metaphor may feel childish. Mitigation: adult copy and restrained art.
+5. Water and paper animation on low-RAM phones. Mitigation: one Skia canvas, lite mode, measured budgets.
+6. The test database is gone, so API tests cannot run until it is back.
 
-## Unknowns (Ddk to answer)
+## Unknowns (defaults I will use unless Ddk says otherwise)
 
-1. **What is v2 for, and by when?** (Final-stage demo after a shortlist, portfolio, or a public Play Store release.) This sets the scope.
-2. Add Google sign-in? (The brief calls it optional "to test your skillset".)
-3. Languages beyond English (Hindi, Hinglish, Tamil)?
-4. Real user data for the outcome number.
+1. Keep the name **Solace**? Default: yes (the brief's name).
+2. Same GitHub repo, new branch? Default: yes; v1 stays on `app-build`.
+3. Add Google sign-in? Default: yes.
+4. Postgres or MongoDB? Default: Postgres (already built and tested).
+5. What v2 is for, and by when: still open.
 
-## Magic moment (step 4, proposed with this file)
+## Magic moment (step 4)
 
-**You tap how you feel, and Sola, glowing in your own sky, answers right away with a line about what you just told it and one small thing to try.**
-Target: mood tap to Sola's line on screen in **at most 1.0 s** (p95, warm API, mid-range Android release build); first check-in possible **within 10 s** of opening the app. An automated test checks both before launch.
+**You drag your folded worry into the river, feel it leave your thumb, and watch it drift away under Jugnu's light.**
+Targets: Jugnu's first question appears at most 1.0 s after the check-in tap (p95, warm API); a new user's first boat floats within 90 s of opening Today; the drag and drift hold 60 fps on a mid-range Android phone. An automated test checks the first two before launch.

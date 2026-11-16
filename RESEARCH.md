@@ -43,6 +43,14 @@ Time-boxed to one session on 2026-11-15. Full report with every source: [`docs/r
 **The one idea to build on (one sentence):**
 A young adult in India who feels stressed or low, and fears being seen asking for help, gets a small warm companion that turns a two-minute private check-in into a daily habit, answers with a line about what they actually said, and hands them to Tele-MANAS (14416) when it matters.
 
+## Step 2, revised on 2026-11-16: the idea for a new product
+
+Ddk asked for a new product from scratch. The market above still holds; the idea to build on changes to one that no winner owns:
+
+**A young adult in India whose worries loop at night gets a ritual that helps them let go: three gentle questions from a firefly, then the worry is folded into a paper boat and floated away.**
+
+Why it can work (lab evidence, details and limits in `DEFINE.md`): writing worries down before an exam helped anxious students (Ramirez and Beilock, *Science*, 2011); physically throwing away written thoughts reduced their use (Briñol et al., *Psychological Science*, 2013); binning or shredding a written angry thought brought anger back to baseline (Kanaya and Kawai, *Scientific Reports*, 2024). No winner from step 1 is built on letting go: they are built on caring (Finch), logging (How We Feel, Daylio), content (Calm, Headspace) or open chat (Wysa, Ash).
+
 ## Open questions (UNKNOWN)
 
 Retention for every leader; chat versus tap preference; Indian willingness to pay; whether DPDP treats mental-health data as a special class; Tele-MANAS deep-link support; language preference data. Full list in the report.

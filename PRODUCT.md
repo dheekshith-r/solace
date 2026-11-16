@@ -2,6 +2,8 @@
 
 <!-- impeccable:product-schema 1 -->
 
+> **Superseded on 2026-11-16.** Ddk asked for a new product from scratch. This file still describes v1 and will be rewritten from the new `DEFINE.md` once Ddk approves it.
+
 Source: `DEFINE.md`, approved by Ddk on 2026-11-16; `SOLACE_BUILD_SPEC.md`; the Solace hackathon brief. No fact here is new; open items are marked.
 
 ## Platform
