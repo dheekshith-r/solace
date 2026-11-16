@@ -5,11 +5,11 @@ Replaces the v1-redesign DEFINE (archived in `docs/archive/`). Ddk asked for a n
 
 ## The idea in one line
 
-**Solace is a monsoon-night ritual: you tell a firefly what is weighing on you, it helps you fold it into a paper boat with three gentle questions, and you float it away.**
+**Solace is a monsoon-night ritual: you tell Sola what is weighing on you, Sola helps you fold it into a paper boat with three gentle questions, and you float it away.**
 
 ```mermaid
 flowchart LR
-  A["Check in<br/>How is the water tonight?"] --> B["Fold<br/>Jugnu asks up to 3 questions;<br/>each answer creases the paper"]
+  A["Check in<br/>How is the water tonight?"] --> B["Fold<br/>Sola asks up to 3 questions;<br/>each answer creases the paper"]
   B --> C["Float<br/>drag the boat into the river;<br/>it drifts away"]
   C --> D["One small step<br/>breathe, sleep, text a friend"]
   B -.good moment.-> E["Keep<br/>the boat stays in your harbour"]
@@ -37,13 +37,13 @@ Number: before and after a float, the user rates "How heavy does it feel?" (0 to
 ## Mechanism
 
 1. **Check in.** "How is the water tonight?" Five water states, still to stormy, plus one optional feeling word. One tap.
-2. **Fold.** Jugnu, the firefly, asks up to 3 short questions, written by the AI from your own words: what happened, what you are afraid of, what is in your hands. Each answer creases the paper on screen. This is a conversation with an end, not a chat thread.
-3. **Float.** Your worry becomes one line on a paper boat. You drag it into the river with your thumb; the phone gives a soft haptic; the boat drifts out of sight. Jugnu offers one small step (breathe now, sleep, message a friend, or nothing).
+2. **Fold.** Sola asks up to 3 short questions, written by the AI from your own words: what happened, what you are afraid of, what is in your hands. Each answer creases the paper on screen. This is a conversation with an end, not a chat thread.
+3. **Float.** Your worry becomes one line on a paper boat. You drag it into the river with your thumb; the phone gives a soft haptic; the boat drifts out of sight. Sola offers one small step (breathe now, sleep, message a friend, or nothing).
 4. **Keep.** A good moment can be folded too. It does not float away: it stays in your harbour.
 5. **The river.** Home shows tonight's water, your floated boats downstream and your kept boats in the harbour. Nights without a boat are quiet water, not a broken streak.
 
-Also: **Breathe** with the swell (the boat rises and falls; 4 rounds). **Talk** to Jugnu freely when you want more than three folds; past talks live in the logbook. **Harbour** for short guides and "Get help now" (Tele-MANAS 14416, 112). **Reminders** in Jugnu's voice.
-**Safety:** any typed word passes the server-side crisis check. Crisis language stops the fold: no boat, no "let it go". A calm, plain screen shows Tele-MANAS 14416, 112, and "Keep talking with Jugnu".
+Also: **Breathe** with the swell (the boat rises and falls; 4 rounds). **Talk** to Sola freely when you want more than three folds; past talks live in the logbook. **Harbour** for short guides and "Get help now" (Tele-MANAS 14416, 112). **Reminders** in Sola's voice.
+**Safety:** any typed word passes the server-side crisis check. Crisis language stops the fold: no boat, no "let it go". A calm, plain screen shows Tele-MANAS 14416, 112, and "Keep talking with Sola".
 
 ## Difference (kill gate)
 
@@ -68,7 +68,7 @@ Real evidence for the mechanism (not user proof):
 Limits: these are lab studies with students. Whether a **digital** release works like paper is untested (the 2024 team planned to test it). So the release must be a real physical gesture (drag plus haptic), and Solace must measure the before-and-after rating.
 User proof: none yet (UNKNOWN). Step 7 collects it.
 
-Cultural fit (inference, no statistic): paper boats in monsoon rain ("kaagaz ki kashti") and fireflies ("jugnu") are childhood memories across India.
+Cultural fit (inference, no statistic): paper boats in monsoon rain ("kaagaz ki kashti") are a childhood memory across India.
 
 ## Pricing
 
@@ -86,15 +86,15 @@ Scrolling; calling a friend; a paper diary; the Tele-MANAS app; ChatGPT or Gemin
 
 | Brief item | In this product |
 |---|---|
-| Splash | A sheet of paper folds itself into a boat; a firefly lights it |
+| Splash | A sheet of paper folds itself into a boat; Sola peeks over it |
 | Onboarding with questions | 3 questions: what keeps you up, when nights get heavy, what usually helps |
 | Sign up / log in; Google or Apple optional | Email and password, plus Google sign-in |
 | Home: self-love level, XP, streak, "you showed up today", quick start | The river: "lighter" level from boats floated and kept, XP, nights you showed up (no streak loss), quick start: Fold, Check in, Breathe, Harbour |
-| AI companion with a character; natural talk; understands mood; personal over time; chat history | Jugnu (light and motion, no face); Talk mode; mood from the check-in and words; remembers what you kept (only with your consent); the logbook |
-| AI wellness activities | Jugnu's fold questions and the one small step |
-| Notifications and reminders | In Jugnu's voice, at the time you choose |
+| AI companion with a character; natural talk; understands mood; personal over time; chat history | Sola, the round orange character from v1, with a face; Talk mode; mood from the check-in and words; remembers what you kept (only with your consent); the logbook |
+| AI wellness activities | Sola's fold questions and the one small step |
+| Notifications and reminders | In Sola's voice, at the time you choose |
 | Resources, therapist near you (optional) | Harbour: short guides, Get help now; "near you" stays out (UNKNOWN data source) |
-| Calm, uncluttered, not AI-looking | One river, one firefly, one action per screen |
+| Calm, uncluttered, not AI-looking | A clean white real-app look (one blue, Sola, chunky buttons), one action per screen |
 | React Native / Expo, Node.js, database; demo video and APK | See stack below |
 
 ## Stack
@@ -121,5 +121,7 @@ Reused from v1 because they are proven and tested: email auth, the crisis pre-ch
 
 ## Magic moment (step 4)
 
-**You drag your folded worry into the river, feel it leave your thumb, and watch it drift away under Jugnu's light.**
-Targets: Jugnu's first question appears at most 1.0 s after the check-in tap (p95, warm API); a new user's first boat floats within 90 s of opening Today; the drag and drift hold 60 fps on a mid-range Android phone. An automated test checks the first two before launch.
+**You drag your folded worry into the river, feel it leave your thumb, and watch it drift away under Sola's light.**
+Targets: Sola's first question appears at most 1.0 s after the check-in tap (p95, warm API); a new user's first boat floats within 90 s of opening Today; the drag and drift hold 60 fps on a mid-range Android phone. An automated test checks the first two before launch.
+
+

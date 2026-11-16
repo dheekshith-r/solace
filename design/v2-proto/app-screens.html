@@ -109,7 +109,38 @@
       <path d="M16 30 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3 l7 -3 Z" fill="#FFC93A"/>
       <path d="M104 26 l2.4 5.6 l5.6 2.4 l-5.6 2.4 l-2.4 5.6 l-2.4 -5.6 l-5.6 -2.4 l5.6 -2.4 Z" fill="#FFC93A"/>
     </symbol>
-    <symbol id="boat" viewBox="0 0 200 120"><g stroke="#AFC3E6" stroke-width="2" stroke-linejoin="round">
+    <radialGradient id="sbody" gradientUnits="userSpaceOnUse" cx="76" cy="60" r="156"><stop offset="0" stop-color="#FFE3C8"/><stop offset="0.5" stop-color="#FFAE66"/><stop offset="1" stop-color="#FF8D28"/></radialGradient>
+    <radialGradient id="sglow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#FF9230" stop-opacity="0.28"/><stop offset="1" stop-color="#FF9230" stop-opacity="0"/></radialGradient>
+    <g id="s-base">
+      <path d="M100 30 C148 30 178 66 178 112 C178 156 146 180 100 180 C54 180 22 156 22 112 C22 66 52 30 100 30 Z" fill="url(#sbody)"/>
+      <path d="M101 32 C92 18 99 6 113 5 C117 18 112 28 101 32 Z" fill="#FF8D28"/>
+      <ellipse cx="58" cy="124" rx="13" ry="8" fill="#FF383C" opacity="0.42"/>
+      <ellipse cx="142" cy="124" rx="13" ry="8" fill="#FF383C" opacity="0.42"/>
+    </g>
+    <g id="s-eyes">
+      <ellipse cx="75" cy="104" rx="8" ry="10" fill="#3A1E08"/><ellipse cx="125" cy="104" rx="8" ry="10" fill="#3A1E08"/>
+      <circle cx="78" cy="100" r="2.8" fill="#FFE3C8"/><circle cx="128" cy="100" r="2.8" fill="#FFE3C8"/>
+    </g>
+    <symbol id="sola-happy" viewBox="-10 -10 220 220">
+      <circle cx="100" cy="105" r="108" fill="url(#sglow)"/>
+      <use href="#s-base"/><use href="#s-eyes"/>
+      <path d="M86 130 Q100 143 114 130" stroke="#3A1E08" stroke-width="5" fill="none" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="sola-listen" viewBox="-10 -10 220 220">
+      <circle cx="100" cy="105" r="108" fill="url(#sglow)"/>
+      <g transform="rotate(-8 100 110)"><use href="#s-base"/><use href="#s-eyes"/>
+        <ellipse cx="100" cy="134" rx="6" ry="5" fill="#3A1E08"/></g>
+    </symbol>
+    <symbol id="sola-cheer" viewBox="-10 -10 220 220">
+      <circle cx="100" cy="105" r="112" fill="url(#sglow)"/>
+      <g transform="translate(0 -6)"><use href="#s-base"/>
+        <path d="M64 108 Q75 94 86 108" stroke="#3A1E08" stroke-width="6" fill="none" stroke-linecap="round"/>
+        <path d="M114 108 Q125 94 136 108" stroke="#3A1E08" stroke-width="6" fill="none" stroke-linecap="round"/>
+        <path d="M82 126 Q100 156 118 126 Z" fill="#3A1E08"/>
+        <path d="M90 138 Q100 148 110 138 Q100 132 90 138 Z" fill="#FF6B5E"/></g>
+      <path d="M12 40 l5 11 l11 5 l-11 5 l-5 11 l-5 -11 l-11 -5 l11 -5 Z" fill="#FFC93A"/>
+      <path d="M186 30 l4 9 l9 4 l-9 4 l-4 9 l-4 -9 l-9 -4 l9 -4 Z" fill="#FFC93A"/>
+    </symbol>    <symbol id="boat" viewBox="0 0 200 120"><g stroke="#AFC3E6" stroke-width="2" stroke-linejoin="round">
       <path d="M100 8 L72 74 L100 74 Z" fill="#FFFFFF"/>
       <path d="M100 8 L100 74 L128 74 Z" fill="#E3EBF7"/>
       <path d="M8 62 L72 74 L100 74 L100 106 L40 104 Z" fill="#FFFFFF"/>
@@ -137,7 +168,7 @@
     </div>
 
     <div style="position:absolute; left:16px; right:16px; top:112px; display:flex; align-items:flex-start; gap:12px;">
-      <svg width="84" height="88" style="flex:0 0 auto"><use href="#jugnu-happy"/></svg>
+      <svg width="86" height="86" style="flex:0 0 auto"><use href="#sola-happy"/></svg>
       <div class="bubble" style="margin-top:8px">Evening, Meera! Let's fold Thursday's worry and float it away.</div>
     </div>
 
@@ -186,7 +217,7 @@
 
     <nav class="tabbar">
       <div class="tab on"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="#2E7BF6"><path d="M3 11L12 3l9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>Home</div>
-      <div class="tab"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9AA3B2" stroke-width="2.2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg></span>Jugnu</div>
+      <div class="tab"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9AA3B2" stroke-width="2.2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg></span>Sola</div>
       <div class="tab"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9AA3B2" stroke-width="2.2" stroke-linejoin="round"><path d="M3 17c3-1 6-1 9 0s6 1 9 0M6 13l6-9 6 9z"/></svg></span>Boats</div>
       <div class="tab"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9AA3B2" stroke-width="2.2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></span>You</div>
     </nav>
@@ -202,7 +233,7 @@
     <p class="h1" style="position:absolute; left:20px; top:104px;">Fold it smaller</p>
 
     <div style="position:absolute; left:14px; right:16px; top:156px; display:flex; align-items:flex-end; gap:10px;">
-      <svg width="108" height="112" style="flex:0 0 auto"><use href="#jugnu-listen"/></svg>
+      <svg width="104" height="104" style="flex:0 0 auto; margin-bottom:6px"><use href="#sola-listen"/></svg>
       <div class="bubble" style="margin-bottom:34px; font-size:18px;">When your mind went blank before, what got you back?</div>
     </div>
 
@@ -225,7 +256,7 @@
   <!-- ===== 3. Float ===== -->
   <div class="phone" role="img" aria-label="Boat floated celebration">
     <div style="position:absolute; left:0; right:0; top:0; height:480px; background:linear-gradient(#FFFFFF, #F3F8FF);"></div>
-    <svg width="150" height="156" style="position:absolute; left:120px; top:70px"><use href="#jugnu-cheer"/></svg>
+    <svg width="150" height="150" style="position:absolute; left:120px; top:74px"><use href="#sola-cheer"/></svg>
     <p class="h1" style="position:absolute; left:0; right:0; top:236px; text-align:center; font-size:32px; color:var(--orange-d);">Boat floated!</p>
     <p style="position:absolute; left:40px; right:40px; top:282px; margin:0; text-align:center; font-weight:800; font-size:17px; line-height:1.4; color:var(--muted);">"Afraid I'll blank on Thursday" is drifting away.</p>
 
@@ -244,7 +275,7 @@
       <div class="stat" style="border-color:var(--orange)"><b style="background:var(--orange)">Streak</b><span style="color:var(--orange-d)"><svg width="16" height="18" viewBox="0 0 18 20"><path d="M9 1 C10 6 15 7 15 13 A6 6 0 0 1 3 13 C3 10 5 9 6 7 C7 9 8 9 8 8 C8 6 8 3 9 1 Z" fill="#FF9536"/></svg>4</span></div>
       <div class="stat" style="border-color:var(--green)"><b style="background:var(--green)">Lighter</b><span style="color:var(--green-d)">7 → 4</span></div>
     </div>
-    <p style="position:absolute; left:20px; right:20px; top:640px; margin:0; text-align:center; font-weight:800; font-size:15px; color:var(--muted);">Jugnu's idea for tomorrow: say your method out loud once over breakfast.</p>
+    <p style="position:absolute; left:20px; right:20px; top:640px; margin:0; text-align:center; font-weight:800; font-size:15px; color:var(--muted);">Sola's idea for tomorrow: say your method out loud once over breakfast.</p>
 
     <div style="position:absolute; left:16px; right:16px; bottom:40px;">
       <div class="btn green">Continue</div>
@@ -254,4 +285,5 @@
 </div>
 </body>
 </html>
+
 
