@@ -25,6 +25,7 @@ import { withDeadline } from '../ai/guard';
 import { MOVES_SCHEMA, MOVES_SYSTEM, movesPrompt } from '../ai/prompts';
 import type { Clock } from '../auth/tokens';
 import type { Database } from '../db/client';
+import type { ModelLimiter } from '../app';
 import { activityLog, assessments, users } from '../db/schema';
 import { logActivity } from '../lib/activity';
 import { unauthorized } from '../lib/errors';
@@ -49,7 +50,7 @@ const movesOutput = z.object({
 
 export function registerAssessmentRoutes(
   scope: FastifyInstance,
-  { db, ai, clock }: { db: Database; ai: AiClient; clock: Clock },
+  { db, ai, clock, modelLimit }: { db: Database; ai: AiClient; clock: Clock; modelLimit: ModelLimiter },
 ) {
   const app = scope.withTypeProvider<ZodTypeProvider>();
 
@@ -80,7 +81,11 @@ export function registerAssessmentRoutes(
 
   app.post(
     '/assessments',
-    { schema: { body: assessmentRequestSchema, response: { 201: assessmentResponseSchema } } },
+    {
+      schema: { body: assessmentRequestSchema, response: { 201: assessmentResponseSchema } },
+      // Writes the Reflect moves with the model: it shares the model limit with chat.
+      preHandler: modelLimit,
+    },
     async (request, reply) => {
       const [user] = await db.select().from(users).where(eq(users.id, request.userId)).limit(1);
       if (!user) throw unauthorized();

@@ -31,6 +31,8 @@ export const DAILY_TIMEOUT_MS = 5_000;
 export const SUGGESTION_TIMEOUT_MS = 4_000;
 /** After a failed generation, the fallback is served for this long before trying again. */
 export const DAILY_RETRY_AFTER_MS = 5 * 60_000;
+/** Model calls allowed for one user's daily lines per local day (first write, renames, retries). */
+export const DAILY_GENERATIONS_MAX = 5;
 /** Check-ins given to the daily prompt. */
 const DAILY_MOODS = 7;
 /** Earlier check-ins given to the check-in suggestion prompt. */
@@ -77,6 +79,12 @@ export function createDailyService({
   const inFlight = new Map<string, Promise<DailyLines>>();
   const retryAfter = new Map<string, number>();
   const RETRY_ENTRIES_MAX = 10_000;
+  /**
+   * Model calls for one user's lines on one local day. Security review (Nov 29): renaming (or turning
+   * personalize off) clears the day's lines and the retry wait, so a rename-then-/today loop could call
+   * the model about 60 times a minute. After DAILY_GENERATIONS_MAX calls the day uses the handwritten lines.
+   */
+  const generations = new Map<string, number>();
 
   function fallback(user: DailyUser, date: string, lastMood: number | null): DailyLines {
     const key = `${user.id}:${date}`;
@@ -197,6 +205,14 @@ export function createDailyService({
     const waitUntil = retryAfter.get(key);
     if (waitUntil !== undefined && waitUntil > now) return fallback(user, date, lastMood);
 
+    const used = generations.get(key) ?? 0;
+    if (used >= DAILY_GENERATIONS_MAX) return fallback(user, date, lastMood);
+    if (generations.size >= RETRY_ENTRIES_MAX) {
+      // Keep only today's counts (keys end with the local date), so the cap can't be reset by volume.
+      for (const k of generations.keys()) if (!k.endsWith(`:${date}`)) generations.delete(k);
+      if (generations.size >= RETRY_ENTRIES_MAX) generations.clear();
+    }
+    generations.set(key, used + 1);
     const lines = await generate(user, date, log);
     // Not a failure: the next call generates afresh without history, so no wait is set.
     if (lines === 'personalize_off') return fallback({ ...user, personalize: false }, date, null);

@@ -22,3 +22,6 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      # App-wide Gemini calls per quota day (midnight Pacific). Keep below the project's free-tier RPD.
+      - key: AI_DAILY_CALL_CAP
+        value: "800"

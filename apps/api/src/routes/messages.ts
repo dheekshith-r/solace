@@ -48,7 +48,7 @@ import {
   helplineReminder,
   mentionsHelpline,
 } from '../ai/safety';
-import type { RateLimit } from '../app';
+import type { ModelLimiter } from '../app';
 import type { Database } from '../db/client';
 import { conversations, messages, users } from '../db/schema';
 import type { AiStats } from '../lib/ai-stats';
@@ -146,14 +146,14 @@ export function registerMessageRoutes(
     ai,
     tasks,
     aiStats,
-    messageLimit,
+    modelLimit,
     timeouts,
   }: {
     db: Database;
     ai: AiClient;
     tasks: BackgroundTasks;
     aiStats: AiStats;
-    messageLimit: RateLimit;
+    modelLimit: ModelLimiter;
     timeouts: ChatTimeouts;
   },
 ) {
@@ -339,7 +339,8 @@ export function registerMessageRoutes(
     '/conversations/:id/messages',
     {
       schema: { params: conversationIdParamsSchema, body: sendMessageRequestSchema },
-      config: { rateLimit: messageLimit },
+      // Shared per-user model limit (chat, check-ins, Reflect).
+      preHandler: modelLimit,
     },
     async (request, reply) => {
       const log = request.log;
