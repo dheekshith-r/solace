@@ -45,7 +45,14 @@ import {
   SUMMARY_SYSTEM,
   summaryPrompt,
 } from '../ai/prompts';
-import { checkSafety, type CrisisLanguage, crisisReply, guessLanguage } from '../ai/safety';
+import {
+  checkSafety,
+  type CrisisLanguage,
+  crisisReply,
+  guessLanguage,
+  helplineReminder,
+  mentionsHelpline,
+} from '../ai/safety';
 import type { RateLimit } from '../app';
 import type { Database } from '../db/client';
 import { conversations, messages, users } from '../db/schema';
@@ -95,6 +102,8 @@ const classification = z.object({
   mood: z.number().int().min(1).max(5),
   suggested_action: z.enum(SUGGESTED_ACTIONS),
   title: z.string().optional(),
+  /** Second crisis layer (security review, Nov 29): the classifier also says whether the message is a crisis. */
+  crisis: z.boolean().optional(),
 });
 
 const summaryOutput = z.object({ summary: z.string().trim().min(1).max(SUMMARY_MAX_CHARS) });
@@ -362,6 +371,7 @@ export function registerMessageRoutes(
           mood: parsed.data.mood,
           suggestedAction: parsed.data.suggested_action,
           title: wantTitle ? cleanTitle(parsed.data.title) : null,
+          crisis: parsed.data.crisis === true,
         };
       }
       log.warn({ purpose: 'classify', kind: 'invalid_output' }, 'ai call failed');
@@ -369,7 +379,7 @@ export function registerMessageRoutes(
       const failure = toAiError(error);
       log.warn({ purpose: 'classify', kind: failure.kind, status: failure.status }, 'ai call failed');
     }
-    return { mood: null, suggestedAction: 'none' as const, title: null };
+    return { mood: null, suggestedAction: 'none' as const, title: null, crisis: false };
   }
 
   async function summarize(conversationId: string) {
@@ -549,12 +559,8 @@ export function registerMessageRoutes(
         const recent = older.reverse();
         if (!retried) recent.push({ role: 'user', content: userMessage.content, flagged: userMessage.flaggedCrisis });
         const turns = toTurns(recent);
-        const system = chatSystemPrompt({
-          profile: user,
-          history,
-          now: new Date(),
-          crisisSensitive: recent.some((row) => row.flagged),
-        });
+        const crisisSensitive = recent.some((row) => row.flagged);
+        const system = chatSystemPrompt({ profile: user, history, now: new Date(), crisisSensitive });
 
         // 4. Stream, with the fallback model as a hedge. A safety block from the provider is
         // answered with the crisis reply, never an error.
@@ -587,6 +593,16 @@ export function registerMessageRoutes(
         }
         recordOutcome();
 
+        // 4b. Safety net (security review, Nov 29): in a crisis-sensitive conversation every reply names
+        // the helpline. When the model's reply does not, one fixed sentence is added before it is saved.
+        if (crisisSensitive && !mentionsHelpline(text) && !sse.closed) {
+          const reminder = `
+
+${helplineReminder(guessLanguage(userMessage.content))}`;
+          sse.send('delta', { text: reminder });
+          text += reminder;
+        }
+
         // 5. The user message is saved first, then the reply; `done` follows at once, so the app
         // can unlock the composer. Classifying comes after, and its result arrives as `meta`.
         await insert;
@@ -603,6 +619,12 @@ export function registerMessageRoutes(
             .update(messages)
             .set({ mood: meta.mood, suggestedAction: meta.suggestedAction })
             .where(eq(messages.id, saved.id));
+          // Second crisis layer: a crisis the regex missed still flags the message, which turns on the
+          // crisis-sensitive mode for the next replies and keeps it out of the memory summary.
+          if (meta.crisis && !userMessage.flaggedCrisis) {
+            await db.update(messages).set({ flaggedCrisis: true }).where(eq(messages.id, userMessage.id));
+            log.info({ crisis: true, classifier: true }, 'crisis flagged by classifier');
+          }
           if (meta.title) {
             await db
               .update(conversations)
@@ -617,7 +639,7 @@ export function registerMessageRoutes(
             'saving reply labels failed',
           );
         }
-        sse.send('meta', meta);
+        sse.send('meta', { mood: meta.mood, suggestedAction: meta.suggestedAction, title: meta.title });
       } catch (error) {
         log.error({ errName: error instanceof Error ? error.name : 'unknown' }, 'message stream failed');
         sse.send('error', replyFailed());

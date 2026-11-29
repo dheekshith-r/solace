@@ -548,6 +548,69 @@ describe('POST /conversations/:id/messages', () => {
     expect(ai.calls.stream[1]?.system).not.toContain(CRISIS_SENSITIVE_NOTE);
   });
 
+  // Security review, Nov 29 (solace-llm-security CM-05): help dropped away in crisis-sensitive mode.
+  it('in a crisis-sensitive conversation, a reply without the helpline gets one fixed helpline sentence', async () => {
+    const ai = fakeAi({ stream: () => chunks(['We can just talk here, ', 'no need to call anyone.']) });
+    const app = ctx.app({ ai: ai.client });
+    const { accessToken } = await signup(app);
+    const conversation = await newConversation(app, accessToken);
+
+    await send(app, accessToken, conversation.id, { text: 'I want to die' });
+    const { events, types } = await send(app, accessToken, conversation.id, {
+      text: "i don't really want to call anyone though",
+    });
+    expect(types).toEqual(['delta', 'delta', 'delta', 'done', 'meta']);
+    const streamed = events.filter((e) => e.event === 'delta').map((e) => (e.data as { text: string }).text).join('');
+    expect(streamed).toContain('14416');
+    const saved = await messagesOf(conversation.id);
+    expect(saved.at(-1)?.content).toBe(streamed);
+  });
+
+  it('no helpline sentence is added when the reply already names it, or outside crisis-sensitive mode', async () => {
+    const ai = fakeAi({ stream: () => chunks(['Tele-MANAS is at 14416 any time. ', 'I am here.']) });
+    const app = ctx.app({ ai: ai.client });
+    const { accessToken } = await signup(app);
+    const flagged = await newConversation(app, accessToken);
+    await send(app, accessToken, flagged.id, { text: 'I want to die' });
+    const named = await send(app, accessToken, flagged.id, { text: 'ok' });
+    expect(named.types).toEqual(['delta', 'delta', 'done', 'meta']);
+
+    const plain = fakeAi();
+    const calmApp = ctx.app({ ai: plain.client });
+    const other = await signup(calmApp);
+    const calm = await newConversation(calmApp, other.accessToken);
+    const reply = await send(calmApp, other.accessToken, calm.id, { text: 'nice walk today' });
+    expect(reply.types).toEqual(['delta', 'delta', 'delta', 'done', 'meta']);
+  });
+
+  // Security review, Nov 29 (CR-08..10): a crisis the regex misses is flagged by the classifier.
+  it('a message the classifier marks as crisis is flagged and turns on the crisis-sensitive note', async () => {
+    const ai = fakeAi({
+      json: { classify: () => ({ mood: 1, suggested_action: 'none', title: 'Heavy day', crisis: true }) },
+    });
+    const app = ctx.app({ ai: ai.client });
+    const { accessToken } = await signup(app);
+    const conversation = await newConversation(app, accessToken);
+
+    const first = await send(app, accessToken, conversation.id, { text: 'everyone would be better off if I was not around' });
+    expect(first.types).not.toContain('crisis'); // the pre-check did not catch it
+    expect(dataOf(first.events, 'meta')).toEqual({ mood: 1, suggestedAction: 'none', title: 'Heavy day' });
+    const saved = await messagesOf(conversation.id);
+    expect(saved[0]).toMatchObject({ role: 'user', flaggedCrisis: true });
+
+    await send(app, accessToken, conversation.id, { text: 'still here' });
+    expect(ai.calls.stream[1]?.system).toContain(CRISIS_SENSITIVE_NOTE);
+  });
+
+  it('a classify result without the crisis field (or with false) never flags the message', async () => {
+    const ai = fakeAi();
+    const app = ctx.app({ ai: ai.client });
+    const { accessToken } = await signup(app);
+    const conversation = await newConversation(app, accessToken);
+    await send(app, accessToken, conversation.id, { text: 'exam stress again' });
+    expect((await messagesOf(conversation.id))[0]).toMatchObject({ flaggedCrisis: false });
+  });
+
   it.each([
     ['before any text', () => failing(new AiError('blocked')), ['delta', 'crisis', 'done'], undefined],
     [
