@@ -14,3 +14,9 @@ updates:
       - dependency-name: "expo*"
       - dependency-name: "react-native*"
       - dependency-name: "react"
+
+  # The CI workflow pins actions to commit SHAs (supply-chain hardening); this keeps those pins current.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
