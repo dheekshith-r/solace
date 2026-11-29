@@ -1,7 +1,7 @@
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import sensible from '@fastify/sensible';
-import Fastify, { type FastifyServerOptions } from 'fastify';
+import Fastify, { type FastifyReply, type FastifyRequest, type FastifyServerOptions } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { type AiClient, unavailableAi } from './ai/client';
 import { createDailyService } from './ai/daily';
@@ -35,12 +35,21 @@ export const BODY_LIMIT_BYTES = 32 * 1024;
 
 export type RateLimit = { max: number; timeWindow: number };
 
+/**
+ * The per-user limit shared by every route that calls the model (chat, check-ins, Reflect), as one
+ * preHandler. Security review (Nov 29): only chat had a model limit, so check-ins and Reflect could call
+ * Gemini 120 times a minute per user. One handler instance is attached to all three routes: in
+ * @fastify/rate-limit 11.2 every route config (and `groupId`) gets its own in-memory store, so a
+ * per-route config can't share a bucket; one handler means one store.
+ */
+export type ModelLimiter = (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
+
 export const DEFAULT_RATE_LIMITS = {
   /** Auth routes, per IP. */
   auth: { max: 10, timeWindow: 60_000 },
   /** Everything else, per user. */
   user: { max: 120, timeWindow: 60_000 },
-  /** Chat messages (each one is a model call), per user. Protects the Gemini quota. */
+  /** Requests that call the model (chat, check-ins, Reflect), per user, shared. Protects the Gemini quota. */
   messages: { max: 20, timeWindow: 60_000 },
 } satisfies Record<string, RateLimit>;
 
@@ -139,16 +148,20 @@ export function buildApp({
         hook: 'preHandler',
         keyGenerator: (request) => `user:${request.userId}`,
       });
+      const modelLimit = scope.rateLimit({
+        ...messageLimit,
+        keyGenerator: (request) => `model:${request.userId}`,
+      }) as unknown as ModelLimiter;
       registerMeRoutes(scope, { db, clock, daily });
-      registerTodayRoutes(scope, { db, clock, daily });
+      registerTodayRoutes(scope, { db, clock, daily, modelLimit });
       registerConversationRoutes(scope, { db });
-      registerAssessmentRoutes(scope, { db, ai, clock });
+      registerAssessmentRoutes(scope, { db, ai, clock, modelLimit });
       registerMessageRoutes(scope, {
         db,
         ai,
         tasks,
         aiStats,
-        messageLimit,
+        modelLimit,
         timeouts: { ...DEFAULT_CHAT_TIMEOUTS, ...chatTimeouts },
       });
     });

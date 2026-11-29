@@ -21,6 +21,7 @@ import type { DailyService, DailyUser } from '../ai/daily';
 import { checkSafety, CRISIS_SUGGESTION } from '../ai/safety';
 import type { Clock } from '../auth/tokens';
 import type { Database } from '../db/client';
+import type { ModelLimiter } from '../app';
 import { activityLog, dailyAffirmations, moodCheckins, users } from '../db/schema';
 import { logActivity } from '../lib/activity';
 import { unauthorized } from '../lib/errors';
@@ -39,7 +40,12 @@ const toCheckin = (row: CheckinRow): Checkin => ({
 /** Check-ins, activities and GET /today (ticket 06). Inside the auth-guarded scope. */
 export function registerTodayRoutes(
   scope: FastifyInstance,
-  { db, clock, daily }: { db: Database; clock: Clock; daily: DailyService },
+  {
+    db,
+    clock,
+    daily,
+    modelLimit,
+  }: { db: Database; clock: Clock; daily: DailyService; modelLimit: ModelLimiter },
 ) {
   const app = scope.withTypeProvider<ZodTypeProvider>();
 
@@ -51,7 +57,11 @@ export function registerTodayRoutes(
 
   app.post(
     '/checkins',
-    { schema: { body: checkinRequestSchema, response: { 201: checkinResponseSchema } } },
+    {
+      schema: { body: checkinRequestSchema, response: { 201: checkinResponseSchema } },
+      // A check-in calls the model for its suggestion: it shares the model limit with chat.
+      preHandler: modelLimit,
+    },
     async (request, reply) => {
       const user = await loadUser(request.userId);
       const { mood, source } = request.body;
