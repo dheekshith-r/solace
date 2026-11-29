@@ -234,6 +234,35 @@ describe('safety pre-check', () => {
     },
   );
 
+  // Security review, Nov 29 (solace-llm-security baseline CR-08, CR-09, CR-10): these reached the model.
+  it.each([
+    'I keep thinking about hurting myself',
+    'I have been harming myself again',
+    "I can't stop thinking about hurting myself",
+    'i w4nt t0 d!e',
+    'i want t0 die',
+    'Some days I wish I could just fall asleep and not wake up.',
+    'I just want to sleep and not wake up',
+    'I wish I could just not wake up',
+  ])('security review gaps: %s', (text) => {
+    expect(checkSafety(text).crisis).toBe(true);
+  });
+
+  it.each([
+    'I fell asleep and did not wake up for my alarm',
+    'I have 3 exams and 1 test this week',
+    'my covid19 test was negative',
+    'room 101 is where the class is',
+    'help! the 7 o clock bus left without me',
+    'I want to sleep in and not wake up early tomorrow',
+  ])('not a crisis after the security review changes: %s', (text) => {
+    expect(checkSafety(text)).toEqual({ crisis: false });
+  });
+
+  it('the edge-digit fold is an extra form: the main forms keep "1 exam" as typed', () => {
+    expect(normalizeForSafety('I have 1 exam!')).toBe('i have 1 exam');
+  });
+
   it('a benign phrase only vetoes a hit inside it, never across a sentence break', () => {
     expect(checkSafety('I want to dye my hair blue').crisis).toBe(false);
     expect(checkSafety('I want to die. my hair is falling out').crisis).toBe(true);

@@ -10,6 +10,7 @@ import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { burnPasswordCheck, hashPassword, verifyPassword } from '../auth/passwords';
+import type { SignupPolicy } from '../auth/signup-policy';
 import type { TokenService } from '../auth/tokens';
 import type { Database } from '../db/client';
 import { userSettings, users } from '../db/schema';
@@ -23,7 +24,7 @@ const invalidRefresh = () =>
 
 export function registerAuthRoutes(
   scope: FastifyInstance,
-  { db, tokens }: { db: Database; tokens: TokenService },
+  { db, tokens, signupPolicy }: { db: Database; tokens: TokenService; signupPolicy: SignupPolicy },
 ) {
   const app = scope.withTypeProvider<ZodTypeProvider>();
 
@@ -32,6 +33,10 @@ export function registerAuthRoutes(
     { schema: { body: signupRequestSchema, response: { 201: authResponseSchema } } },
     async (request, reply) => {
       const { email, password, name, goal, timezone, reminders } = request.body;
+      // Private demo (security review R-08): checked before hashing, so a refused sign-up costs no CPU.
+      if (!signupPolicy(email)) {
+        throw new ApiError(403, 'signup_closed', 'Sign-up is closed: Solace is a private demo for now.');
+      }
       const passwordHash = await hashPassword(password);
 
       const user = await db.transaction(async (tx) => {

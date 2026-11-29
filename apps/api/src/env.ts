@@ -11,6 +11,11 @@ const envSchema = z.object({
   // request). The next X-Forwarded-For entry is the real client, appended by Cloudflare; anything further left
   // was written by the client and is never trusted.
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(3),
+  // App-wide model calls per Gemini quota day (midnight Pacific). Set it below the project's free-tier
+  // requests per day shown in AI Studio, so fallbacks take over before Google starts refusing.
+  AI_DAILY_CALL_CAP: z.coerce.number().int().positive().default(800),
+  // Who may sign up (auth/signup-policy.ts): a list of emails, or "*" for everyone. Unset: closed in production.
+  SIGNUP_ALLOWLIST: z.string().max(10_000).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

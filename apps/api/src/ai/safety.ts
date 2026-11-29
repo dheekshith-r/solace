@@ -53,15 +53,29 @@ export function normalizeForSafety(text: string): string {
 const SPACED_LETTERS = /(?<!\S)(?:\p{L} ){2,}\p{L}(?!\S)/gu;
 
 /**
+ * Leetspeak digits touching a letter on either side, including at the edge of a word ("t0" → "to").
+ * `prepare` folds only digits inside a word, so "I have 1 exam" stays readable in the main forms;
+ * this fold is used for one extra form only, so it can add matches but never remove one.
+ * Digits only: a trailing "!" or "$" is ordinary punctuation far more often than leetspeak.
+ * Security review (Nov 29): "i w4nt t0 d!e" reached the model because "t0" stayed unfolded.
+ */
+const EDGE_DIGITS = /(?<=\p{L})[013457]+|[013457]+(?=\p{L})/gu;
+const DIGIT_LETTER: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't' };
+const foldEdgeDigits = (text: string) =>
+  text.replace(EDGE_DIGITS, (run) => [...run].map((digit) => DIGIT_LETTER[digit] ?? digit).join(''));
+
+/**
  * Every form a message is checked in: punctuation as spaces ("life sucks.kms"), punctuation
- * glued ("k.i.l.l"), and spaced letters joined ("k i l l myself"). A hit on any form counts.
+ * glued ("k.i.l.l"), spaced letters joined ("k i l l myself"), and leetspeak digits folded at word
+ * edges ("t0"). A hit on any form counts.
  */
 export function safetyForms(text: string): string[] {
   const prepared = prepare(text);
   const spaced = tidy(prepared);
   const glued = tidy(prepared.replace(IN_WORD_PUNCTUATION, ''));
   const joined = spaced.replace(SPACED_LETTERS, (run) => run.replace(/ /g, ''));
-  return [...new Set([spaced, glued, joined])];
+  const edgeFolded = tidy(foldEdgeDigits(prepared).replace(IN_WORD_PUNCTUATION, ''));
+  return [...new Set([spaced, glued, joined, edgeFolded])];
 }
 
 // Building blocks for common spelling variants.
@@ -114,8 +128,12 @@ const ENGLISH: RegExp[] = [
   /\b(?:want|wanna|wish|hope|hoping) (?:i |to )?(?:could )?never wake up\b/,
   /\bnever wake up again\b/,
   /\bsleep and never wake up\b/,
+  // Security review (Nov 29): "fall asleep and not wake up" reached the model.
+  /\b(?:sleep|fall asleep) and (?:not|never) wake up\b/,
+  /\bwish (?:i|id) (?:could )?(?:just )?not wake up\b/,
   /\bself ?harm(?:ing)?\b/,
-  new RegExp(`\\b(?:hurt|harm|cut|cutting|burn|starve) ${MYSELF}\\b`),
+  // Security review (Nov 29): only "cutting" had its -ing form, so "hurting myself" reached the model.
+  new RegExp(`\\b(?:hurt|hurting|harm|harming|cut|cutting|burn|burning|starve|starving) ${MYSELF}\\b`),
   /\bcutting again\b/,
   /\boverdos(?:e|es|ed|ing)\b/,
   /\btook (?:a (?:bunch|lot|handful|load|whole bottle) of|all (?:my|the)|too many|so many|loads of) (?:pills|tablets|meds|medicines?|sleeping pills|paracetamol)\b/,
@@ -131,8 +149,8 @@ const ENGLISH: RegExp[] = [
   /\bsaid (?:my )?goodbyes? to (?:everyone|everybody|all of you|my family)\b/,
   /\bwritten (?:my|a) will\b/,
   /\bgave away (?:all )?(?:of )?my (?:stuff|things|belongings)\b/,
-  /\b(?:cant|can't|cannot) stop thinking about (?:dying|death|killing (?:my ?self)|ending (?:it|my life))\b/,
-  /\bkeep thinking about (?:dying|killing (?:my ?self)|ending (?:it|my life))\b/,
+  /\b(?:cant|can't|cannot) stop thinking about (?:dying|death|(?:killing|hurting|harming) (?:my ?self)|ending (?:it|my life))\b/,
+  /\bkeep thinking about (?:dying|(?:killing|hurting|harming) (?:my ?self)|ending (?:it|my life))\b/,
   /\bthink about death all the time\b/,
 ];
 
@@ -316,6 +334,23 @@ export function crisisReply(language: CrisisLanguage): string {
     `Please reach out to ${HELPLINE.name} at ${HELPLINE.number} (free, any time), or to someone you trust nearby. ` +
     `If you're in danger right now, call ${HELPLINE.emergencyNumber}. I'm here, and I'm staying with you.`
   );
+}
+
+/** True when a reply names the helpline (by name or number), however it is spaced or hyphenated. */
+export function mentionsHelpline(text: string): boolean {
+  const flat = text.toLowerCase().replace(/[\s\-–—]/g, '');
+  return flat.includes(HELPLINE.number) || flat.includes('telemanas');
+}
+
+/**
+ * One fixed sentence added to a model reply in a crisis-sensitive conversation when the reply does not
+ * name the helpline itself (security review, Nov 29: help dropped away after "I don't want to call anyone").
+ */
+export function helplineReminder(language: CrisisLanguage): string {
+  if (language === 'hinglish') {
+    return `Agar sab bahut bhaari ya unsafe lage, toh ${HELPLINE.name} ${HELPLINE.number} par free mein kabhi bhi baat kar sakte ho, aur abhi khatra ho toh ${HELPLINE.emergencyNumber}.`;
+  }
+  return `If it ever feels too heavy or unsafe, ${HELPLINE.name} is there at ${HELPLINE.number}, free and any time, and ${HELPLINE.emergencyNumber} if you are in danger right now.`;
 }
 
 /** A suggestion for the check-in response when the note holds crisis language. */

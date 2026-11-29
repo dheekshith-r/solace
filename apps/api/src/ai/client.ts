@@ -193,6 +193,41 @@ export function createGeminiClient(apiKey: string): AiClient {
   };
 }
 
+/** The provider's quota day: Gemini's requests-per-day quotas reset at midnight Pacific time, per project. */
+export function quotaDay(now: Date): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(now);
+}
+
+/**
+ * An app-wide circuit breaker on model calls per quota day. Past the cap every call fails at once with
+ * AiError('rate_limited'), and callers use their handwritten fallbacks, so one abuser cannot spend the
+ * whole project quota and take Sola down for everyone (security review, Nov 29; OWASP LLM06).
+ * Counted in memory, per server instance.
+ */
+export function withDailyCap(inner: AiClient, cap: number, clock: () => Date = () => new Date()): AiClient {
+  let day = '';
+  let used = 0;
+  const take = () => {
+    const today = quotaDay(clock());
+    if (today !== day) {
+      day = today;
+      used = 0;
+    }
+    if (used >= cap) throw new AiError('rate_limited', 429);
+    used += 1;
+  };
+  return {
+    async *stream(request) {
+      take();
+      yield* inner.stream(request);
+    },
+    async json(request) {
+      take();
+      return inner.json(request);
+    },
+  };
+}
+
 /** Used when no client is configured: every call fails, so every caller takes its fallback. */
 export const unavailableAi: AiClient = {
   // eslint-disable-next-line require-yield
