@@ -6,6 +6,7 @@ import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod
 import { type AiClient, unavailableAi } from './ai/client';
 import { createDailyService } from './ai/daily';
 import { requireAuth } from './auth/plugin';
+import { OPEN_SIGNUP, type SignupPolicy } from './auth/signup-policy';
 import { type Clock, createTokenService } from './auth/tokens';
 import type { Database } from './db/client';
 import { type AiStats, createAiStats } from './lib/ai-stats';
@@ -98,6 +99,8 @@ export type AppDeps = {
   logger?: FastifyServerOptions['logger'];
   /** Set on Render, which sits behind a proxy, so per-IP limits see the client's address. */
   trustProxy?: FastifyServerOptions['trustProxy'];
+  /** Who may create an account (auth/signup-policy.ts). Default: open; server.ts sets the real policy. */
+  signupPolicy?: SignupPolicy;
 };
 
 export function buildApp({
@@ -112,6 +115,7 @@ export function buildApp({
   chatTimeouts = {},
   logger = false,
   trustProxy = false,
+  signupPolicy = OPEN_SIGNUP,
 }: AppDeps) {
   const app = Fastify({ logger, trustProxy, bodyLimit: BODY_LIMIT_BYTES });
   app.setValidatorCompiler(validatorCompiler);
@@ -137,7 +141,7 @@ export function buildApp({
 
     app.register(async (scope) => {
       await scope.register(rateLimit, { ...authLimit, keyGenerator: (request) => request.ip });
-      registerAuthRoutes(scope, { db, tokens });
+      registerAuthRoutes(scope, { db, tokens, signupPolicy });
     });
 
     app.register(async (scope) => {

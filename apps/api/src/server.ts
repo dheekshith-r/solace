@@ -1,5 +1,6 @@
 import { createGeminiClient, withDailyCap } from './ai/client';
 import { buildApp, loggerOptions, trustProxyHops } from './app';
+import { signupPolicyFromEnv } from './auth/signup-policy';
 import { createDb } from './db/client';
 import { loadEnv } from './env';
 
@@ -10,6 +11,7 @@ const app = buildApp({
   db: database.db,
   jwtSecret: env.JWT_SECRET,
   ai: withDailyCap(createGeminiClient(env.GEMINI_API_KEY), env.AI_DAILY_CALL_CAP),
+  signupPolicy: signupPolicyFromEnv(env),
   logger: loggerOptions(),
   // A fixed hop count, not `true`: only the addresses added by Render's sidecar, load balancer and Cloudflare are trusted, so a
   // client cannot pick its own IP (and rate-limit bucket) by sending X-Forwarded-For.
