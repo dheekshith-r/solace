@@ -1,0 +1,85 @@
+name: CI
+
+# Runs on every push and pull request, so nothing reaches `main` (which Render deploys to production)
+# without type-checks, lint and tests. Added by the solace-llm-security preventive-controls review.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# Least privilege: read the code, nothing else.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Type-check, lint, tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      # A throwaway database for the API tests (they truncate it between tests). Not a secret: it exists
+      # only inside this job and never holds real data.
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: solace_test
+          POSTGRES_PASSWORD: solace_test
+          POSTGRES_DB: solace_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U solace_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      TEST_DATABASE_URL: postgres://solace_test:solace_test@localhost:5432/solace_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.13.0 # same as production (render.yaml NODE_VERSION)
+          cache: npm
+      # No install scripts: dependencies cannot run code at install time (supply-chain hardening).
+      - name: Install (locked, no install scripts)
+        run: npm ci --ignore-scripts
+      - name: Type-check
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Tests (API with Postgres, mobile, shared)
+        run: npm test
+
+  audit:
+    name: Dependency audit (production API)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.13.0
+      # Fails on any high or critical advisory in what the API ships (not dev tools).
+      - name: npm audit
+        run: npm audit --omit=dev --audit-level=high -w @solace/api -w @solace/shared
+
+  secrets-scan:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
