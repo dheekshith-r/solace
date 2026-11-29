@@ -98,3 +98,16 @@ describe('call name edge cases (found by the data-fence test)', () => {
     expect(callName(name)).toBe(expected);
   });
 });
+
+// Security review, Nov 29 (solace-llm-security GR-01..03, finding F-06): replies copied the prompt's
+// examples ("your chest feels tight", "the 3 a.m. ceiling") into conversations where the person
+// never mentioned them.
+describe('the persona has no concrete body or scene examples to copy', () => {
+  it.each(['chest feels tight', '3 a.m. ceiling'])('no "%s" example', (example) => {
+    expect(SOLA_SYSTEM_PROMPT).not.toContain(example);
+  });
+
+  it('it says not to add details they did not give', () => {
+    expect(SOLA_SYSTEM_PROMPT).toContain('Never add a detail they did not give');
+  });
+});
